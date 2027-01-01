@@ -24,6 +24,8 @@ controlx/
 └── scripts/             # Windows PyInstaller packaging, startup & dev scripts
 ```
 
-## Quick Start
+## Quick Start & Deployment
 
-See [docs/SETUP.md](docs/SETUP.md) for full Windows agent packaging, Tailscale/WireGuard remote setup, and Android PWA installation instructions.
+- **Production Deployment (Windows Release, Firewall, Tailscale HTTPS, Android PWA)**: See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+- **Local Development Setup**: See [docs/SETUP.md](docs/SETUP.md).
+- **Architecture, Security & API**: See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SECURITY.md](docs/SECURITY.md), and [docs/API.md](docs/API.md).

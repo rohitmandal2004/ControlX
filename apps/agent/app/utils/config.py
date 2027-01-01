@@ -38,6 +38,16 @@ class AgentSettings(BaseModel):
 
     @classmethod
     def from_env(cls) -> "AgentSettings":
+        try:
+            from dotenv import load_dotenv
+
+            for candidate in (default_data_dir() / "controlx.env", Path.cwd() / "controlx.env"):
+                if candidate.is_file():
+                    load_dotenv(candidate, override=False)
+                    break
+        except Exception:
+            pass
+
         return cls(
             host=os.environ.get("CONTROLX_HOST", "0.0.0.0"),
             port=int(os.environ.get("CONTROLX_PORT", "8765")),

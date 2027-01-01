@@ -28,3 +28,6 @@ controlx_config.json
 Thumbs.db
 *.swp
 *.tsbuildinfo
+release/
+apps/agent/mobile_dist/
+controlx.env
