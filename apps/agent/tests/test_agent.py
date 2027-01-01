@@ -21,6 +21,7 @@ from app.websocket.protocol import PROTOCOL_VERSION
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setenv("CONTROLX_POWER_DRY_RUN", "true")
     monkeypatch.setenv("CONTROLX_INPUT_DRY_RUN", "true")
+    monkeypatch.setenv("CONTROLX_DROP_DIR", str(tmp_path / "drops"))
     settings = AgentSettings(
         host="127.0.0.1",
         port=18765,
@@ -358,7 +359,8 @@ def test_local_qr_pairing_hub_and_endpoints(client: TestClient) -> None:
     # Local HTML QR pairing page renders cleanly
     page = client.get("/local/pair")
     assert page.status_code == 200
-    assert "ControlX Laptop Hub" in page.text
+    assert "ControlX" in page.text
+    assert "Scan with the ControlX App" in page.text
 
     # Local pairing QR JSON returns valid PIN, URL, and SVG QR code
     qr_resp = client.get("/api/v1/local/pairing-qr")
@@ -367,5 +369,56 @@ def test_local_qr_pairing_hub_and_endpoints(client: TestClient) -> None:
     assert len(data["pin"]) == 6
     assert "<svg" in data["qr_svg"]
     assert f"pin={data['pin']}" in data["qr_url"]
+
+
+def test_clipboard_sync_and_wifi_file_drop(client: TestClient) -> None:
+    paired = _pair_device(client, "Share Test Phone")
+    headers = {"Authorization": f"Bearer {paired['token']}"}
+    token_id = paired["token_id"]
+
+    # WebSocket clipboard set & get
+    with client.websocket_connect(f"/ws?token={paired['token']}") as ws:
+        ready = ws.receive_json()
+        sid = ready["data"]["session_id"]
+
+        ws.send_json(_cmd(sid, token_id, "clipboard.set", {"text": "OTP-482910", "paste": True}))
+        set_ack = ws.receive_json()
+        assert set_ack["kind"] == "ack"
+        assert set_ack["data"]["length"] == 10
+        assert set_ack["data"]["pasted"] is True
+
+        ws.send_json(_cmd(sid, token_id, "clipboard.get"))
+        get_ack = ws.receive_json()
+        assert get_ack["kind"] == "ack"
+        assert get_ack["data"]["text"] == "OTP-482910"
+
+        # media.state includes now_playing key
+        ws.send_json(_cmd(sid, token_id, "media.state"))
+        media_ack = ws.receive_json()
+        assert media_ack["kind"] == "ack"
+        assert "now_playing" in media_ack["data"]
+
+    # REST Wi-Fi File Drop with path-traversal protection + deduplication
+    up1 = client.post(
+        "/api/v1/files/upload",
+        headers={**headers, "X-Filename": "../../secret/photo.jpg"},
+        content=b"fake-jpeg-bytes-12345",
+    )
+    assert up1.status_code == 200
+    assert up1.json()["filename"] == "photo.jpg"
+    assert up1.json()["size_bytes"] == 21
+
+    up2 = client.post(
+        "/api/v1/files/upload",
+        headers={**headers, "X-Filename": "photo.jpg"},
+        content=b"second-photo",
+    )
+    assert up2.status_code == 200
+    assert up2.json()["filename"] == "photo (1).jpg"
+
+    recent = client.get("/api/v1/files/recent", headers=headers)
+    assert recent.status_code == 200
+    names = [f["filename"] for f in recent.json()["files"]]
+    assert "photo.jpg" in names and "photo (1).jpg" in names
 
 

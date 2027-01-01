@@ -30,4 +30,11 @@ Thumbs.db
 *.tsbuildinfo
 release/
 apps/agent/mobile_dist/
+apps/agent/downloads/
+apps/mobile/android/local.properties
+apps/mobile/android/keystore.properties
+apps/mobile/android/*.keystore
+apps/mobile/android/build/
+apps/mobile/android/app/build/
+apps/mobile/android/.gradle/
 controlx.env

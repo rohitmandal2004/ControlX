@@ -1,8 +1,12 @@
 """REST API routes for ControlX Agent."""
 from __future__ import annotations
 
+import os
+import re
 import socket
 import time
+import urllib.parse
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
@@ -29,6 +33,46 @@ class EmergencyDisconnectRequest(BaseModel):
 
 class StartupToggleRequest(BaseModel):
     enabled: bool
+
+
+class ClipboardSetRequest(BaseModel):
+    text: str = Field(max_length=50000)
+    paste: bool = False
+
+
+MAX_UPLOAD_BYTES = 500 * 1024 * 1024  # 500 MB per file
+
+
+def _get_drop_dir(request: Request) -> Path:
+    custom = os.environ.get("CONTROLX_DROP_DIR")
+    if custom:
+        drop_dir = Path(custom)
+    else:
+        drop_dir = Path.home() / "Downloads" / "ControlX"
+    drop_dir.mkdir(parents=True, exist_ok=True)
+    return drop_dir
+
+
+def _sanitize_filename(raw_name: str) -> str:
+    decoded = urllib.parse.unquote(raw_name or "").strip()
+    base = Path(decoded.replace("\\", "/")).name
+    cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", base).strip(" .")
+    if not cleaned:
+        cleaned = f"file_{int(time.time())}.bin"
+    return cleaned[:160]
+
+
+def _unique_dest_path(folder: Path, filename: str) -> Path:
+    candidate = folder / filename
+    if not candidate.exists():
+        return candidate
+    stem = candidate.stem
+    suffix = candidate.suffix
+    for idx in range(1, 1000):
+        alt = folder / f"{stem} ({idx}){suffix}"
+        if not alt.exists():
+            return alt
+    return folder / f"{stem}_{int(time.time())}{suffix}"
 
 
 def _require_local_client(request: Request) -> None:
@@ -198,3 +242,98 @@ async def emergency_disconnect(
         lock_workstation=body.lock_workstation,
     )
     return res
+
+
+@router.get("/clipboard")
+async def get_clipboard(request: Request, auth: StoredDevice = Depends(require_auth)) -> dict[str, Any]:
+    if not auth.permissions.keyboard:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Keyboard/clipboard permission disabled.")
+    return request.app.state.clipboard_ctrl.get_text()
+
+
+@router.post("/clipboard")
+async def set_clipboard(
+    body: ClipboardSetRequest,
+    request: Request,
+    auth: StoredDevice = Depends(require_auth),
+) -> dict[str, Any]:
+    if not auth.permissions.keyboard:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Keyboard/clipboard permission disabled.")
+    return request.app.state.clipboard_ctrl.set_text(body.text, paste=body.paste)
+
+
+@router.post("/files/upload")
+async def upload_file(
+    request: Request,
+    x_filename: str = Header(default="upload.bin", alias="X-Filename"),
+    auth: StoredDevice = Depends(require_auth),
+) -> dict[str, Any]:
+    if not auth.permissions.system:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="File transfer permission disabled.")
+
+    drop_dir = _get_drop_dir(request)
+    safe_name = _sanitize_filename(x_filename)
+    dest = _unique_dest_path(drop_dir, safe_name)
+
+    total_bytes = 0
+    try:
+        with dest.open("wb") as fh:
+            async for chunk in request.stream():
+                if not chunk:
+                    continue
+                total_bytes += len(chunk)
+                if total_bytes > MAX_UPLOAD_BYTES:
+                    raise HTTPException(
+                        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                        detail="File exceeds 500 MB upload limit.",
+                    )
+                fh.write(chunk)
+    except HTTPException:
+        dest.unlink(missing_ok=True)
+        raise
+    except Exception as exc:
+        dest.unlink(missing_ok=True)
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc))
+
+    return {
+        "saved": True,
+        "filename": dest.name,
+        "size_bytes": total_bytes,
+        "folder": str(drop_dir),
+    }
+
+
+@router.get("/files/recent")
+async def list_recent_files(request: Request, auth: StoredDevice = Depends(require_auth)) -> dict[str, Any]:
+    if not auth.permissions.system:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="File transfer permission disabled.")
+    drop_dir = _get_drop_dir(request)
+    items: list[dict[str, Any]] = []
+    for p in sorted(drop_dir.iterdir(), key=lambda f: f.stat().st_mtime, reverse=True):
+        if p.is_file():
+            st = p.stat()
+            items.append(
+                {
+                    "filename": p.name,
+                    "size_bytes": st.st_size,
+                    "modified_at": int(st.st_mtime * 1000),
+                }
+            )
+            if len(items) >= 15:
+                break
+    return {"folder": str(drop_dir), "files": items}
+
+
+@router.post("/files/open-folder")
+async def open_drop_folder(request: Request, auth: StoredDevice = Depends(require_auth)) -> dict[str, Any]:
+    if not auth.permissions.system:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="File transfer permission disabled.")
+    drop_dir = _get_drop_dir(request)
+    opened = False
+    if os.name == "nt" and os.environ.get("CONTROLX_INPUT_DRY_RUN", "false").lower() != "true":
+        try:
+            os.startfile(str(drop_dir))  # type: ignore[attr-defined]
+            opened = True
+        except Exception:
+            pass
+    return {"opened": opened, "folder": str(drop_dir)}

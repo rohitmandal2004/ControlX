@@ -7,6 +7,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { TouchpadPage } from './pages/TouchpadPage';
 import { KeyboardPage } from './pages/KeyboardPage';
 import { MediaPage } from './pages/MediaPage';
+import { SharePage } from './pages/SharePage';
 import { SystemPage } from './pages/SystemPage';
 import { PresentationPage } from './pages/PresentationPage';
 import { RemoteScreenPage } from './pages/RemoteScreenPage';
@@ -27,6 +28,8 @@ const ActiveScreen: React.FC = () => {
       return <KeyboardPage />;
     case 'media':
       return <MediaPage />;
+    case 'share':
+      return <SharePage />;
     case 'system':
       return <SystemPage />;
     case 'presentation':

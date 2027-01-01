@@ -7,6 +7,7 @@ import {
   PROTOCOL_VERSION,
   ServerMessage,
 } from '../../../../shared/protocol/types';
+import { discoverLaptopsOnLan } from './nativeBridge';
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting';
 
@@ -91,6 +92,7 @@ export class ControlXClient {
   public onLatencyUpdate: ((latencyMs: number) => void) | null = null;
   public onServerEvent: ((event: string, data: unknown) => void) | null = null;
   public onError: ((message: string) => void) | null = null;
+  public onHostRediscovered: ((newHost: string, newPort: number) => void) | null = null;
 
   private setState(next: ConnectionState) {
     this.state = next;
@@ -273,7 +275,23 @@ export class ControlXClient {
     this.reconnectAttempt += 1;
     const delayMs = Math.min(15000, 1000 * Math.pow(1.7, Math.min(this.reconnectAttempt - 1, 6)));
     this.setState('reconnecting');
-    this.reconnectTimer = window.setTimeout(() => {
+    this.reconnectTimer = window.setTimeout(async () => {
+      if (this.manualDisconnect) return;
+      // On local Wi-Fi, automatically rediscover the laptop if the router changed its LAN IP
+      if (
+        this.config &&
+        this.config.networkPreference === 'local' &&
+        (this.reconnectAttempt === 2 || this.reconnectAttempt === 5)
+      ) {
+        const found = await discoverLaptopsOnLan(900);
+        const match = found.find(
+          (d) => d.hostname && this.config && d.hostname.toLowerCase() === this.config.laptopName.toLowerCase()
+        );
+        if (match && match.lan_ip && this.config && match.lan_ip !== this.config.host) {
+          this.config = { ...this.config, host: match.lan_ip, port: match.port || this.config.port };
+          this.onHostRediscovered?.(this.config.host, this.config.port);
+        }
+      }
       if (!this.manualDisconnect) {
         this.openSocket();
       }
@@ -446,4 +464,64 @@ export async function triggerEmergencyDisconnect(
     }
   );
   if (!res.ok) throw new Error(`Emergency disconnect failed (${res.status})`);
+}
+
+export interface ReceivedFileItem {
+  filename: string;
+  size_bytes: number;
+  modified_at: number;
+}
+
+export function uploadFileToLaptop(
+  config: StoredConnectionConfig,
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<{ saved: boolean; filename: string; size_bytes: number; folder: string }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${buildHttpBase(config.host, config.port, config.useTls)}/api/v1/files/upload`);
+    xhr.setRequestHeader('Authorization', `Bearer ${config.token}`);
+    xhr.setRequestHeader('X-Filename', encodeURIComponent(file.name));
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable && onProgress) {
+        onProgress(Math.min(100, Math.round((ev.loaded / ev.total) * 100)));
+      }
+    };
+
+    xhr.onload = () => {
+      try {
+        const data = JSON.parse(xhr.responseText || '{}');
+        if (xhr.status >= 200 && xhr.status < 300) {
+          onProgress?.(100);
+          resolve(data);
+        } else {
+          reject(new Error(data.detail || `Upload failed (HTTP ${xhr.status})`));
+        }
+      } catch {
+        reject(new Error(`Upload failed (HTTP ${xhr.status})`));
+      }
+    };
+
+    xhr.onerror = () => reject(new Error('Network error while uploading file'));
+    xhr.send(file);
+  });
+}
+
+export async function fetchRecentFiles(
+  config: StoredConnectionConfig
+): Promise<{ folder: string; files: ReceivedFileItem[] }> {
+  const res = await fetch(`${buildHttpBase(config.host, config.port, config.useTls)}/api/v1/files/recent`, {
+    headers: { Authorization: `Bearer ${config.token}` },
+  });
+  if (!res.ok) throw new Error(`Failed to list files (${res.status})`);
+  return res.json();
+}
+
+export async function openDropFolderOnLaptop(config: StoredConnectionConfig): Promise<void> {
+  await fetch(`${buildHttpBase(config.host, config.port, config.useTls)}/api/v1/files/open-folder`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${config.token}` },
+  });
 }

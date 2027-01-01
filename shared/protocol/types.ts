@@ -11,6 +11,8 @@ export type CommandType =
   | 'keyboard.key'
   | 'keyboard.shortcut'
   | 'keyboard.macro'
+  | 'clipboard.get'
+  | 'clipboard.set'
   | 'media.action'
   | 'media.volume'
   | 'media.brightness'

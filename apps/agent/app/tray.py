@@ -17,11 +17,24 @@ logger = logging.getLogger("controlx.tray")
 
 
 def _create_tray_icon_image() -> Image.Image:
-    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    # Render 4x supersampled desktop + mouse pointer click icon for razor-sharp tray icon
+    s = 256
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
-    draw.rounded_rectangle([4, 4, 60, 60], radius=16, fill=(10, 132, 255, 255), outline=(100, 210, 255, 255), width=2)
-    draw.ellipse([22, 22, 42, 42], fill=(255, 255, 255, 255))
-    return img
+    draw.rounded_rectangle([8, 8, s - 8, s - 8], radius=60, fill=(28, 28, 30, 255), outline=(58, 58, 60, 255), width=8)
+    # Desktop screen
+    draw.rounded_rectangle([44, 52, 196, 156], radius=18, fill=(10, 132, 255, 48), outline=(229, 229, 234, 255), width=11)
+    # Stand
+    draw.line([(118, 156), (118, 176)], fill=(142, 142, 147, 255), width=11)
+    draw.line([(96, 176), (140, 176)], fill=(142, 142, 147, 255), width=11)
+    # Blue click rays around tip (140, 114)
+    draw.line([(140, 76), (140, 93)], fill=(10, 132, 255, 255), width=11)
+    draw.line([(109, 86), (121, 98)], fill=(10, 132, 255, 255), width=11)
+    draw.line([(101, 117), (118, 117)], fill=(10, 132, 255, 255), width=11)
+    # White mouse pointer arrow clicking desktop
+    ptr = [(140, 114), (140, 198), (162, 177), (177, 207), (192, 200), (177, 170), (204, 168)]
+    draw.polygon(ptr, fill=(255, 255, 255, 255), outline=(28, 28, 30, 255))
+    return img.resize((64, 64), Image.Resampling.LANCZOS)
 
 
 def get_local_pair_url(app: Any) -> str:

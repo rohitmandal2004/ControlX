@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Play,
+  Pause,
   SkipBack,
   SkipForward,
   Square,
@@ -9,15 +10,25 @@ import {
   Volume1,
   Sun,
   Maximize2,
+  Music2,
 } from 'lucide-react';
 import { useControlX } from '../contexts/ControlXContext';
 import { useHaptics } from '../hooks/useHaptics';
 import { IOSControlSlider } from '../components/IOSControls';
 
+interface NowPlayingInfo {
+  title: string;
+  artist: string;
+  album: string;
+  status: 'playing' | 'paused' | 'stopped' | 'idle';
+  app: string;
+}
+
 interface MediaState {
   volume: number | null;
   muted: boolean | null;
   brightness: number | null;
+  now_playing?: NowPlayingInfo | null;
   capabilities?: {
     media_keys: boolean;
     volume_exact: boolean;
@@ -32,6 +43,7 @@ export const MediaPage: React.FC = () => {
   const [volume, setVolume] = useState(50);
   const [muted, setMuted] = useState(false);
   const [brightness, setBrightness] = useState(75);
+  const [nowPlaying, setNowPlaying] = useState<NowPlayingInfo | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
   // Throttle timers so dragging sliders smoothly never clogs Windows COM/WMI queue
@@ -40,13 +52,24 @@ export const MediaPage: React.FC = () => {
 
   useEffect(() => {
     if (connectionState !== 'connected') return;
-    sendCommand<MediaState>('media.state', {})
-      .then((st) => {
-        if (st.volume !== null) setVolume(st.volume);
-        if (st.muted !== null) setMuted(st.muted);
-        if (st.brightness !== null) setBrightness(st.brightness);
-      })
-      .catch(() => {});
+    let active = true;
+    const poll = () => {
+      sendCommand<MediaState>('media.state', {})
+        .then((st) => {
+          if (!active) return;
+          if (st.volume !== null) setVolume(st.volume);
+          if (st.muted !== null) setMuted(st.muted);
+          if (st.brightness !== null) setBrightness(st.brightness);
+          setNowPlaying(st.now_playing ?? null);
+        })
+        .catch(() => {});
+    };
+    poll();
+    const id = window.setInterval(poll, 4000);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
   }, [connectionState, sendCommand]);
 
   const act = async (action: string) => {
@@ -90,9 +113,36 @@ export const MediaPage: React.FC = () => {
     <div className="space-y-4">
       {/* Now Playing Transport */}
       <section className="ios-card p-5">
-        <div className="mb-5 flex items-center justify-between">
+        <div className="mb-4 flex items-center justify-between">
           <h2 className="ios-section-label">Now Playing</h2>
-          <span className="text-[11px] font-medium text-white/45">Media Keys</span>
+          <span className="text-[11px] font-medium text-white/45">
+            {nowPlaying?.app || 'Media Keys'}
+          </span>
+        </div>
+
+        <div className="mb-5 flex items-center gap-3 rounded-[14px] bg-[#2C2C2E] p-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-[#1C1C1E] text-[#FF375F]">
+            <Music2 className="h-5 w-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[14px] font-semibold text-white">
+              {nowPlaying?.title || 'Nothing Playing'}
+            </div>
+            <div className="truncate text-[12px] text-white/55">
+              {nowPlaying?.artist || 'Play audio or video on your laptop'}
+            </div>
+          </div>
+          {nowPlaying && (
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                nowPlaying.status === 'playing'
+                  ? 'bg-[#30D158]/20 text-[#30D158]'
+                  : 'bg-white/10 text-white/60'
+              }`}
+            >
+              {nowPlaying.status}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center justify-center gap-6">
@@ -107,11 +157,20 @@ export const MediaPage: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => act('play_pause')}
+            onClick={() => {
+              act('play_pause');
+              setNowPlaying((prev) =>
+                prev ? { ...prev, status: prev.status === 'playing' ? 'paused' : 'playing' } : prev
+              );
+            }}
             className="ios-press flex h-18 w-18 items-center justify-center rounded-full bg-white text-black"
             aria-label="Play or pause"
           >
-            <Play className="ml-0.5 h-8 w-8 fill-current" />
+            {nowPlaying?.status === 'playing' ? (
+              <Pause className="h-8 w-8 fill-current" />
+            ) : (
+              <Play className="ml-0.5 h-8 w-8 fill-current" />
+            )}
           </button>
 
           <button

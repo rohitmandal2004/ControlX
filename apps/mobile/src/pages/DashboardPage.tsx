@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Link2,
   ChevronRight,
+  Share2,
 } from 'lucide-react';
 import { ScreenId, useControlX } from '../contexts/ControlXContext';
 
@@ -26,7 +27,8 @@ const CONTROLS: Array<{
 }> = [
   { id: 'touchpad', label: 'Trackpad', desc: 'Cursor, scroll & drag', icon: MousePointer2, tint: 'bg-[#0A84FF]/15 text-[#0A84FF]' },
   { id: 'keyboard', label: 'Keyboard', desc: 'Live type & shortcuts', icon: Keyboard, tint: 'bg-white/10 text-white' },
-  { id: 'media', label: 'Media & Audio', desc: 'Volume & brightness', icon: Volume2, tint: 'bg-[#FF375F]/15 text-[#FF375F]' },
+  { id: 'media', label: 'Media & Audio', desc: 'Now playing & volume', icon: Volume2, tint: 'bg-[#FF375F]/15 text-[#FF375F]' },
+  { id: 'share', label: 'Clipboard & Files', desc: 'Copy, paste & send', icon: Share2, tint: 'bg-[#30D158]/15 text-[#30D158]' },
   { id: 'screen', label: 'Remote Screen', desc: 'Live WebRTC view', icon: Monitor, tint: 'bg-[#5E5CE6]/20 text-[#8E8CFF]' },
   { id: 'system', label: 'System', desc: 'Apps, windows & power', icon: Cpu, tint: 'bg-[#FF9F0A]/15 text-[#FF9F0A]' },
   { id: 'presentation', label: 'Presentation', desc: 'Slides, timer & laser', icon: Presentation, tint: 'bg-[#30D158]/15 text-[#30D158]' },

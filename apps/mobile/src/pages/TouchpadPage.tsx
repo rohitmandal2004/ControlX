@@ -2,11 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { SlidersHorizontal, Hand, MousePointerClick } from 'lucide-react';
 import { useControlX } from '../contexts/ControlXContext';
 import { useHaptics } from '../hooks/useHaptics';
+import { useWakeLock } from '../hooks/useWakeLock';
 import { IOSSwitch } from '../components/IOSControls';
 
 export const TouchpadPage: React.FC = () => {
   const { sendFast, sendCommand, touchpadPrefs, updateTouchpadPrefs } = useControlX();
   const haptic = useHaptics(touchpadPrefs.haptics);
+  useWakeLock(touchpadPrefs.keepAwake);
 
   const [dragLocked, setDragLocked] = useState(false);
   const dragLockedRef = useRef(false);

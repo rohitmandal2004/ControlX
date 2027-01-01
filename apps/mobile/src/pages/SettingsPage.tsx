@@ -184,6 +184,18 @@ export const SettingsPage: React.FC = () => {
               ariaLabel="Haptic Feedback"
             />
           </div>
+
+          <div className="flex items-center justify-between px-4 py-3 text-[14px]">
+            <div>
+              <div className="text-white">Keep Screen Awake</div>
+              <div className="text-[11px] text-white/45">Stay on during Trackpad, Screen &amp; Slides</div>
+            </div>
+            <IOSSwitch
+              checked={touchpadPrefs.keepAwake}
+              onChange={(v) => updateTouchpadPrefs({ keepAwake: v })}
+              ariaLabel="Keep Screen Awake"
+            />
+          </div>
         </div>
       </section>
 

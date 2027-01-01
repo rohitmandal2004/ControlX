@@ -27,6 +27,13 @@ const QWERTY_ROWS = [
   ['z', 'x', 'c', 'v', 'b', 'n', 'm'],
 ];
 
+const NUMPAD_ROWS = [
+  ['7', '8', '9', '/'],
+  ['4', '5', '6', '*'],
+  ['1', '2', '3', '-'],
+  ['0', '.', '=', '+'],
+];
+
 const MODIFIERS = ['ctrl', 'alt', 'shift', 'win'] as const;
 
 export const KeyboardPage: React.FC = () => {
@@ -35,6 +42,7 @@ export const KeyboardPage: React.FC = () => {
 
   const [textInput, setTextInput] = useState('');
   const [liveMode, setLiveMode] = useState(true);
+  const [padMode, setPadMode] = useState<'qwerty' | 'numpad'>('qwerty');
   const [showFnRow, setShowFnRow] = useState(false);
   const [activeMods, setActiveMods] = useState<string[]>([]);
   const [macros, setMacros] = useState<CustomMacro[]>(() => {
@@ -241,22 +249,70 @@ export const KeyboardPage: React.FC = () => {
         )}
       </div>
 
-      {/* Clean iOS Dark Keycap QWERTY */}
-      <div className="ios-card space-y-1.5 p-2">
-        {QWERTY_ROWS.map((row, idx) => (
-          <div key={idx} className="flex justify-center gap-1">
-            {row.map((ch) => (
-              <button
-                key={ch}
-                type="button"
-                onClick={() => pressKey(ch)}
-                className="ios-press flex min-h-[42px] flex-1 items-center justify-center rounded-[8px] bg-[#3A3A3C] text-[15px] font-medium text-white uppercase active:bg-[#0A84FF]"
-              >
-                {ch}
-              </button>
+      {/* Clean iOS Dark Keycap QWERTY / Numpad */}
+      <div className="ios-card space-y-2 p-2.5">
+        <div className="grid grid-cols-2 rounded-[10px] bg-[#2C2C2E] p-[3px]">
+          <button
+            type="button"
+            onClick={() => setPadMode('qwerty')}
+            className={`min-h-[32px] rounded-[7px] text-[12px] font-semibold transition-colors ${
+              padMode === 'qwerty' ? 'bg-[#3A3A3C] text-white' : 'text-white/55'
+            }`}
+          >
+            ABC Keyboard
+          </button>
+          <button
+            type="button"
+            onClick={() => setPadMode('numpad')}
+            className={`min-h-[32px] rounded-[7px] text-[12px] font-semibold transition-colors ${
+              padMode === 'numpad' ? 'bg-[#3A3A3C] text-white' : 'text-white/55'
+            }`}
+          >
+            123 Numpad
+          </button>
+        </div>
+
+        {padMode === 'qwerty' ? (
+          <div className="space-y-1.5">
+            {QWERTY_ROWS.map((row, idx) => (
+              <div key={idx} className="flex justify-center gap-1">
+                {row.map((ch) => (
+                  <button
+                    key={ch}
+                    type="button"
+                    onClick={() => pressKey(ch)}
+                    className="ios-press flex min-h-[42px] flex-1 items-center justify-center rounded-[8px] bg-[#3A3A3C] text-[15px] font-medium text-white uppercase active:bg-[#0A84FF]"
+                  >
+                    {ch}
+                  </button>
+                ))}
+              </div>
             ))}
           </div>
-        ))}
+        ) : (
+          <div className="space-y-1.5">
+            {NUMPAD_ROWS.map((row, idx) => (
+              <div key={idx} className="grid grid-cols-4 gap-1.5">
+                {row.map((ch) => {
+                  const isOp = ['/', '*', '-', '+'].includes(ch);
+                  return (
+                    <button
+                      key={ch}
+                      type="button"
+                      onClick={() => pressKey(ch)}
+                      className={`font-mono-num ios-press flex min-h-[48px] items-center justify-center rounded-[10px] text-[18px] font-semibold active:bg-[#0A84FF] active:text-white ${
+                        isOp ? 'bg-[#2C2C2E] text-[#0A84FF]' : 'bg-[#3A3A3C] text-white'
+                      }`}
+                    >
+                      {ch}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        )}
+
         <div className="grid grid-cols-5 gap-1.5 pt-0.5">
           <button
             type="button"
@@ -268,10 +324,10 @@ export const KeyboardPage: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => pressKey('space')}
+            onClick={() => pressKey(padMode === 'numpad' ? 'tab' : 'space')}
             className="ios-press col-span-3 flex min-h-[42px] items-center justify-center rounded-[8px] bg-[#3A3A3C] text-[13px] font-medium text-white/80"
           >
-            space
+            {padMode === 'numpad' ? 'Tab' : 'space'}
           </button>
           <button
             type="button"

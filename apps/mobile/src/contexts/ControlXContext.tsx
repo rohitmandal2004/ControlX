@@ -14,6 +14,7 @@ export type ScreenId =
   | 'touchpad'
   | 'keyboard'
   | 'media'
+  | 'share'
   | 'system'
   | 'presentation'
   | 'screen'
@@ -24,6 +25,7 @@ export interface TouchpadPreferences {
   acceleration: boolean;
   haptics: boolean;
   naturalScroll: boolean;
+  keepAwake: boolean;
 }
 
 export interface QrPairingPrefill {
@@ -42,6 +44,7 @@ const DEFAULT_PREFS: TouchpadPreferences = {
   acceleration: true,
   haptics: true,
   naturalScroll: true,
+  keepAwake: true,
 };
 
 function consumeQrPrefillFromUrl(): QrPairingPrefill | null {
@@ -76,6 +79,7 @@ interface ControlXContextValue {
   screen: ScreenId;
   setScreen: (s: ScreenId) => void;
   qrPrefill: QrPairingPrefill | null;
+  applyQrPrefill: (prefill: QrPairingPrefill) => void;
   clearQrPrefill: () => void;
   connectionConfig: StoredConnectionConfig | null;
   connectionState: ConnectionState;
@@ -163,6 +167,14 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     };
     client.onLatencyUpdate = (ms) => setLatencyMs(ms);
     client.onError = (msg) => setLastError(msg);
+    client.onHostRediscovered = (newHost, newPort) => {
+      setConnectionConfig((prev) => {
+        if (!prev) return prev;
+        const updated = { ...prev, host: newHost, port: newPort };
+        localStorage.setItem(STORAGE_CONN_KEY, JSON.stringify(updated));
+        return updated;
+      });
+    };
 
     const existing = loadStoredConfig();
     if (existing) {
@@ -194,6 +206,7 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return () => window.clearInterval(id);
   }, [connectionState, refreshTelemetry]);
 
+  const applyQrPrefill = useCallback((prefill: QrPairingPrefill) => setQrPrefill(prefill), []);
   const clearQrPrefill = useCallback(() => setQrPrefill(null), []);
 
   const saveAndConnect = useCallback((cfg: StoredConnectionConfig) => {
@@ -239,6 +252,7 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       screen,
       setScreen,
       qrPrefill,
+      applyQrPrefill,
       clearQrPrefill,
       connectionConfig,
       connectionState,
@@ -260,6 +274,7 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [
       screen,
       qrPrefill,
+      applyQrPrefill,
       clearQrPrefill,
       connectionConfig,
       connectionState,

@@ -10,6 +10,7 @@ from typing import Any
 from fastapi import WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
+from app.controllers.clipboard_controller import ClipboardController
 from app.controllers.input_controller import InputController
 from app.controllers.media_controller import MediaController
 from app.controllers.presentation_controller import PresentationController
@@ -34,6 +35,7 @@ SENSITIVE_COMMANDS = {"system.power", "system.launch"}
 PERMISSION_BY_PREFIX = {
     "mouse": "mouse",
     "keyboard": "keyboard",
+    "clipboard": "keyboard",
     "media": "media",
     "system": "system",
     "presentation": "presentation",
@@ -58,6 +60,7 @@ class WebSocketManager:
         self,
         security: SecurityManager,
         input_ctrl: InputController,
+        clipboard_ctrl: ClipboardController,
         media_ctrl: MediaController,
         system_ctrl: SystemController,
         presentation_ctrl: PresentationController,
@@ -65,6 +68,7 @@ class WebSocketManager:
     ) -> None:
         self.security = security
         self.input_ctrl = input_ctrl
+        self.clipboard_ctrl = clipboard_ctrl
         self.media_ctrl = media_ctrl
         self.system_ctrl = system_ctrl
         self.presentation_ctrl = presentation_ctrl
@@ -289,6 +293,13 @@ class WebSocketManager:
             res = await self.input_ctrl.execute_macro(steps)
             return make_ack(cmd.request_id, res)
 
+        # Clipboard
+        if t == "clipboard.get":
+            return make_ack(cmd.request_id, self.clipboard_ctrl.get_text())
+        if t == "clipboard.set":
+            res = self.clipboard_ctrl.set_text(str(p.get("text", "")), paste=bool(p.get("paste", False)))
+            return make_ack(cmd.request_id, res)
+
         # Media
         if t == "media.action":
             res = self.media_ctrl.perform_action(str(p.get("action", "")))
@@ -300,7 +311,9 @@ class WebSocketManager:
             res = self.media_ctrl.set_brightness(int(p.get("level", 50)))
             return make_ack(cmd.request_id, res)
         if t == "media.state":
-            return make_ack(cmd.request_id, self.media_ctrl.get_state())
+            state = self.media_ctrl.get_state()
+            state["now_playing"] = await self.media_ctrl.get_now_playing()
+            return make_ack(cmd.request_id, state)
 
         # System
         if t == "system.info":

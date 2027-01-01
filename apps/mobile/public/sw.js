@@ -1,4 +1,4 @@
-const CACHE_NAME = 'controlx-pwa-v4';
+const CACHE_NAME = 'controlx-pwa-v7';
 const SHELL_ASSETS = [
   '/',
   '/index.html',

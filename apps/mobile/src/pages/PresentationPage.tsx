@@ -12,10 +12,12 @@ import {
 } from 'lucide-react';
 import { useControlX } from '../contexts/ControlXContext';
 import { useHaptics } from '../hooks/useHaptics';
+import { useWakeLock } from '../hooks/useWakeLock';
 
 export const PresentationPage: React.FC = () => {
   const { sendCommand, sendFast, touchpadPrefs } = useControlX();
   const haptic = useHaptics(touchpadPrefs.haptics);
+  useWakeLock(touchpadPrefs.keepAwake);
 
   const [timerRunning, setTimerRunning] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);

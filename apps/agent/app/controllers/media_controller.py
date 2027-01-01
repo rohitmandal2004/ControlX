@@ -173,6 +173,57 @@ class MediaController:
             "capabilities": self.capabilities(),
         }
 
+    async def get_now_playing(self) -> dict[str, Any] | None:
+        """Query Windows SMTC for currently playing media metadata (title, artist, album, status, app)."""
+        if not IS_WINDOWS:
+            return None
+        try:
+            from winrt.windows.media.control import (
+                GlobalSystemMediaTransportControlsSessionManager as MediaManager,
+                GlobalSystemMediaTransportControlsSessionPlaybackStatus as PlaybackStatus,
+            )
+
+            mgr = await MediaManager.request_async()
+            session = mgr.get_current_session()
+            if session is None:
+                return None
+
+            props = await session.try_get_media_properties_async()
+            pb_info = session.get_playback_info()
+            raw_status = pb_info.playback_status if pb_info else None
+            if raw_status == PlaybackStatus.PLAYING:
+                status_str = "playing"
+            elif raw_status == PlaybackStatus.PAUSED:
+                status_str = "paused"
+            elif raw_status == PlaybackStatus.STOPPED:
+                status_str = "stopped"
+            else:
+                status_str = "idle"
+
+            app_id = str(session.source_app_user_model_id or "").strip()
+            # Clean up Windows AUMID like "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"
+            clean_app = app_id.split("!")[-1].replace(".exe", "") if app_id else ""
+            if len(clean_app) > 28 or "_" in clean_app:
+                clean_app = clean_app.split(".")[0].split("_")[0]
+
+            title = str(props.title or "").strip() if props else ""
+            artist = str(props.artist or "").strip() if props else ""
+            album = str(props.album_title or "").strip() if props else ""
+
+            if not title and not artist:
+                return None
+
+            return {
+                "title": title or "Unknown Track",
+                "artist": artist,
+                "album": album,
+                "status": status_str,
+                "app": clean_app or "Windows Media",
+            }
+        except Exception as exc:
+            logger.debug("SMTC now playing query unavailable: %s", exc)
+            return None
+
     def perform_action(self, action: str) -> dict[str, Any]:
         act = action.lower().strip()
         key_mapping = {

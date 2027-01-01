@@ -10,6 +10,13 @@ mobile_dist = root / "mobile_dist"
 if mobile_dist.is_dir():
     datas.append((str(mobile_dist), "mobile_dist"))
 
+downloads_dir = root / "downloads"
+if downloads_dir.is_dir():
+    datas.append((str(downloads_dir), "downloads"))
+
+ico_path = root / "controlx.ico"
+exe_icon = str(ico_path) if ico_path.is_file() else None
+
 a = Analysis(
     ["app/main.py"],
     pathex=[str(root)],
@@ -35,6 +42,9 @@ a = Analysis(
         "qrcode",
         "dotenv",
         "screen_brightness_control",
+        "winrt",
+        "winrt.windows.media.control",
+        "winrt.windows.foundation",
     ],
     hookspath=[],
     hooksconfig={},
@@ -59,6 +69,7 @@ exe = EXE(
     strip=False,
     upx=True,
     console=False,  # Runs silently in Windows system tray without opening a terminal
+    icon=exe_icon,
     disable_windowed_traceback=False,
 )
 

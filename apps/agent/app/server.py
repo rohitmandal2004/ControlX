@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from app import __version__
 from app.api.local_ui import local_ui_router
 from app.api.routes import router as api_router
+from app.controllers.clipboard_controller import ClipboardController
 from app.controllers.input_controller import InputController
 from app.controllers.media_controller import MediaController
 from app.controllers.presentation_controller import PresentationController
@@ -52,6 +53,25 @@ def _resolve_mobile_dist() -> Path | None:
     return None
 
 
+def resolve_android_apk() -> Path | None:
+    candidates: list[Path] = []
+    if getattr(sys, "frozen", False):
+        candidates.append(Path(sys.executable).resolve().parent / "downloads" / "ControlX.apk")
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(Path(meipass) / "downloads" / "ControlX.apk")
+    candidates.extend(
+        [
+            Path(__file__).resolve().parents[1] / "downloads" / "ControlX.apk",
+            Path(__file__).resolve().parents[3] / "release" / "ControlX.apk",
+        ]
+    )
+    for path in candidates:
+        if path.is_file():
+            return path
+    return None
+
+
 def create_app(settings: AgentSettings | None = None) -> FastAPI:
     cfg = settings or AgentSettings.from_env()
     setup_logging(cfg.data_dir / "logs", level=cfg.log_level)
@@ -62,6 +82,7 @@ def create_app(settings: AgentSettings | None = None) -> FastAPI:
         pin_ttl_seconds=cfg.pin_ttl_seconds,
     )
     input_ctrl = InputController()
+    clipboard_ctrl = ClipboardController(input_ctrl)
     media_ctrl = MediaController(input_ctrl)
     system_ctrl = SystemController()
     presentation_ctrl = PresentationController(input_ctrl)
@@ -69,6 +90,7 @@ def create_app(settings: AgentSettings | None = None) -> FastAPI:
     ws_manager = WebSocketManager(
         security=security,
         input_ctrl=input_ctrl,
+        clipboard_ctrl=clipboard_ctrl,
         media_ctrl=media_ctrl,
         system_ctrl=system_ctrl,
         presentation_ctrl=presentation_ctrl,
@@ -107,13 +129,14 @@ def create_app(settings: AgentSettings | None = None) -> FastAPI:
         allow_origins=["*"],
         allow_credentials=False,
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", "X-Filename"],
     )
 
     app.state.settings = cfg
     app.state.started_at = time.time()
     app.state.security = security
     app.state.input_ctrl = input_ctrl
+    app.state.clipboard_ctrl = clipboard_ctrl
     app.state.media_ctrl = media_ctrl
     app.state.system_ctrl = system_ctrl
     app.state.presentation_ctrl = presentation_ctrl
@@ -123,6 +146,19 @@ def create_app(settings: AgentSettings | None = None) -> FastAPI:
 
     app.include_router(api_router)
     app.include_router(local_ui_router)
+
+    @app.get("/download/ControlX.apk", include_in_schema=False)
+    async def download_android_apk() -> FileResponse:
+        apk = resolve_android_apk()
+        if apk is None:
+            from fastapi import HTTPException
+
+            raise HTTPException(status_code=404, detail="ControlX.apk has not been built yet.")
+        return FileResponse(
+            str(apk),
+            media_type="application/vnd.android.package-archive",
+            filename="ControlX.apk",
+        )
 
     @app.websocket("/ws")
     async def websocket_endpoint(websocket: WebSocket, token: str | None = Query(default=None)) -> None:

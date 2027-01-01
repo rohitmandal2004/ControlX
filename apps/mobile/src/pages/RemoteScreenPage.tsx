@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Monitor, Play, Square, MousePointer2, AlertCircle, Maximize2 } from 'lucide-react';
 import { MonitorInfo } from '../../../../shared/protocol/types';
 import { useControlX } from '../contexts/ControlXContext';
+import { useWakeLock } from '../hooks/useWakeLock';
 
 function waitForIceGathering(pc: RTCPeerConnection, timeoutMs = 1200): Promise<void> {
   if (pc.iceGatheringState === 'complete') return Promise.resolve();
@@ -22,7 +23,8 @@ function waitForIceGathering(pc: RTCPeerConnection, timeoutMs = 1200): Promise<v
 }
 
 export const RemoteScreenPage: React.FC = () => {
-  const { sendCommand, sendFast, connectionState } = useControlX();
+  const { sendCommand, sendFast, connectionState, touchpadPrefs } = useControlX();
+  useWakeLock(touchpadPrefs.keepAwake);
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);

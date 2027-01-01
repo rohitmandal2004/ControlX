@@ -81,6 +81,11 @@ def build_pairing_payload(request: Request, network: str = "lan") -> dict[str, A
         }
     )
     qr_url = f"{base_url}/?{query}"
+    apk_url = f"{base_url}/download/ControlX.apk"
+
+    from app.server import resolve_android_apk
+
+    apk_available = resolve_android_apk() is not None
 
     return {
         "hostname": socket.gethostname(),
@@ -94,6 +99,9 @@ def build_pairing_payload(request: Request, network: str = "lan") -> dict[str, A
         "base_url": base_url,
         "qr_url": qr_url,
         "qr_svg": render_qr_svg(qr_url),
+        "apk_available": apk_available,
+        "apk_url": apk_url,
+        "apk_qr_svg": render_qr_svg(apk_url) if apk_available else "",
         "pin": pin,
         "expires_in_seconds": ttl,
         "active_sessions": request.app.state.ws_manager.active_session_count(),
@@ -127,7 +135,8 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ControlX — Pair Your Smartphone</title>
+  <link rel="icon" type="image/svg+xml" href="/icon-192.svg" />
+  <title>ControlX — Connect Your Phone</title>
   <style>
     :root {
       --bg: #000000;
@@ -135,7 +144,7 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
       --elevated: #2C2C2E;
       --border: rgba(255, 255, 255, 0.09);
       --text: #FFFFFF;
-      --muted: rgba(235, 235, 245, 0.6);
+      --muted: rgba(235, 235, 245, 0.62);
       --blue: #0A84FF;
       --green: #30D158;
       --red: #FF453A;
@@ -151,65 +160,77 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
       display: flex;
       justify-content: center;
       align-items: center;
-      padding: 28px 18px;
+      padding: 24px 16px;
     }
-    .wrap { width: 100%; max-width: 860px; }
+    .wrap { width: 100%; max-width: 840px; }
     header {
-      display: flex; align-items: center; justify-content: space-between; gap: 16px;
-      margin-bottom: 22px; flex-wrap: wrap;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      margin-bottom: 20px; flex-wrap: wrap;
     }
     .brand { display: flex; align-items: center; gap: 12px; }
     .logo {
-      width: 42px; height: 42px; border-radius: 12px;
-      background: var(--surface); border: 1px solid var(--border);
-      display: grid; place-items: center;
+      width: 44px; height: 44px; display: block; flex-shrink: 0;
     }
-    .logo span { width: 12px; height: 12px; border-radius: 50%; background: var(--blue); }
+    .logo svg { width: 100%; height: 100%; display: block; }
     h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.025em; }
     .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
     .pill {
-      display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px;
+      display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px;
       border-radius: 999px; background: var(--surface); border: 1px solid var(--border);
       font-size: 13px; font-weight: 600;
     }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.3); }
     .dot.live { background: var(--green); }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .connected-banner {
+      display: none; align-items: center; justify-content: space-between; gap: 12px;
+      margin-bottom: 18px; padding: 14px 18px; border-radius: 16px;
+      background: rgba(48, 209, 88, 0.14); border: 1px solid rgba(48, 209, 88, 0.32);
+      color: #D8FFE4; font-size: 14px;
+    }
+    .connected-banner.show { display: flex; }
+    .grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 18px; }
     @media (max-width: 740px) { .grid { grid-template-columns: 1fr; } }
     .card {
       background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
       padding: 22px;
     }
-    .card h2 {
-      margin: 0 0 14px 0; font-size: 11px; font-weight: 600; text-transform: uppercase;
-      letter-spacing: 0.05em; color: var(--muted);
+    .step-bar {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px;
+      border-radius: 12px; background: var(--elevated); margin-bottom: 16px;
     }
+    .step-btn {
+      padding: 10px 12px; border-radius: 9px; border: none; background: transparent;
+      color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .step-btn.active { background: var(--blue); color: #FFFFFF; }
+    .qr-title { text-align: center; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; margin: 4px 0 6px; }
+    .qr-desc { text-align: center; font-size: 13px; color: var(--muted); margin: 0 0 14px; line-height: 1.45; }
     .qr-box {
       background: #ffffff; border-radius: 18px; padding: 14px; width: 236px; height: 236px;
-      margin: 14px auto; display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 14px; display: flex; align-items: center; justify-content: center;
       color: #000; font-size: 13px; font-weight: 600;
     }
     .qr-box svg { width: 100%; height: 100%; display: block; }
+    .url-box {
+      padding: 10px 14px; border-radius: 12px; background: #121214;
+      border: 1px solid var(--border); font-family: ui-monospace, "SF Mono", Consolas, monospace;
+      font-size: 12px; color: rgba(255,255,255,0.85); word-break: break-all; text-align: center;
+    }
     .pin-row {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      background: var(--elevated); border-radius: 14px; padding: 14px 16px; margin-top: 14px;
+      background: var(--elevated); border-radius: 14px; padding: 12px 14px; margin-top: 12px;
     }
     .pin {
       font-family: ui-monospace, "SF Mono", Consolas, monospace; font-variant-numeric: tabular-nums;
-      font-size: 28px; font-weight: 700; letter-spacing: 0.24em; color: var(--blue);
+      font-size: 26px; font-weight: 700; letter-spacing: 0.24em; color: var(--blue);
     }
-    .ttl { font-size: 12px; color: var(--muted); margin-top: 2px; }
-    .url-box {
-      margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: #121214;
-      border: 1px solid var(--border); font-family: ui-monospace, "SF Mono", Consolas, monospace;
-      font-size: 13px; color: #FFFFFF; word-break: break-all; text-align: center;
-    }
+    .ttl { font-size: 11px; color: var(--muted); margin-top: 2px; }
     .tabs {
       display: flex; gap: 3px; margin-bottom: 12px; padding: 3px;
       border-radius: 10px; background: var(--elevated);
     }
     .tab {
-      flex: 1; padding: 7px 12px; border-radius: 8px; border: none;
+      flex: 1; padding: 7px 10px; border-radius: 8px; border: none;
       background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer;
     }
     .tab.active { background: #3A3A3C; color: #fff; }
@@ -219,10 +240,22 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
       cursor: pointer; transition: transform 110ms cubic-bezier(0.23,1,0.32,1), background-color 120ms ease;
     }
     button.btn:active { transform: scale(0.97); }
-    button.btn:hover { background: #48484A; }
+    button.btn.primary { background: var(--blue); color: #fff; width: 100%; padding: 12px 16px; margin-top: 12px; }
     button.btn.danger { background: rgba(255,69,58,0.18); color: #FF453A; }
-    .steps { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; line-height: 1.75; }
-    .steps strong { color: var(--text); }
+    .guide-step {
+      display: flex; gap: 12px; align-items: flex-start; padding: 12px;
+      border-radius: 14px; background: var(--elevated); margin-bottom: 10px;
+    }
+    .num {
+      width: 26px; height: 26px; border-radius: 50%; background: var(--blue); color: #fff;
+      font-size: 13px; font-weight: 700; display: grid; place-items: center; flex-shrink: 0;
+    }
+    .guide-step h3 { margin: 0 0 3px; font-size: 14px; font-weight: 600; }
+    .guide-step p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .section-h {
+      margin: 18px 0 10px; font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.05em; color: var(--muted);
+    }
     .device-item {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       padding: 10px 12px; border-radius: 12px; background: var(--elevated);
@@ -230,10 +263,11 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
     }
     .device-meta { font-size: 11px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; margin-top: 2px; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
-    .tip {
-      margin-top: 14px; padding: 11px 13px; border-radius: 12px; font-size: 12px; line-height: 1.55;
-      background: rgba(255,159,10,0.12); color: #FFD60A;
+    details.help {
+      margin-top: 12px; padding: 11px 13px; border-radius: 12px; background: #141416;
+      border: 1px solid var(--border); font-size: 12px; color: var(--muted); line-height: 1.55;
     }
+    details.help summary { cursor: pointer; font-weight: 600; color: var(--text); }
     .ios-toggle {
       appearance: none; -webkit-appearance: none; width: 46px; height: 28px; border-radius: 999px;
       background: rgba(120,120,128,0.36); position: relative; cursor: pointer;
@@ -252,35 +286,61 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
   <div class="wrap">
     <header>
       <div class="brand">
-        <div class="logo"><span></span></div>
+        <div class="logo">
+          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect x="2" y="2" width="60" height="60" rx="15" fill="#1C1C1E" stroke="#3A3A3C" stroke-width="2"/>
+            <rect x="11" y="13" width="38" height="26" rx="4.5" fill="#0A84FF" fill-opacity="0.16" stroke="#E5E5EA" stroke-width="2.6"/>
+            <path d="M24 44H35" stroke="#8E8E93" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M29.5 39V44" stroke="#8E8E93" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M35 19V23.2" stroke="#0A84FF" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M27.2 21.6L30.2 24.6" stroke="#0A84FF" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M25.2 29.2H29.4" stroke="#0A84FF" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M35 28.5L35 49.5L40.4 44.3L44.2 51.8L48 49.9L44.3 42.6L51 42L35 28.5Z" fill="#FFFFFF" stroke="#1C1C1E" stroke-width="2.2" stroke-linejoin="round"/>
+          </svg>
+        </div>
         <div>
-          <h1>ControlX Laptop Hub</h1>
+          <h1>ControlX</h1>
           <div class="sub" id="hostSub">__INITIAL_HOST__</div>
         </div>
       </div>
       <div class="pill">
         <span class="dot" id="statusDot"></span>
-        <span id="statusText">Waiting for smartphone</span>
+        <span id="statusText">Ready to connect</span>
       </div>
     </header>
 
+    <div class="connected-banner" id="connectedBanner">
+      <span><strong>Phone Connected!</strong> You can now control this laptop from your phone and minimize this window.</span>
+    </div>
+
     <div class="grid">
       <section class="card">
-        <h2>1. Scan QR Code With Your Smartphone</h2>
-        <div class="tabs" id="netTabs">
-          <button class="tab active" data-net="lan" onclick="switchNet('lan')">Local Wi-Fi</button>
-          <button class="tab" data-net="tailscale" id="tsTab" onclick="switchNet('tailscale')" style="display:none">Tailscale Remote</button>
-          <button class="tab" data-net="wireguard" id="wgTab" onclick="switchNet('wireguard')" style="display:none">WireGuard VPN</button>
+        <div class="step-bar" id="stepBar">
+          <button class="step-btn" id="btnStepApk" onclick="setQrMode('apk')">1. Get Phone App</button>
+          <button class="step-btn active" id="btnStepPair" onclick="setQrMode('pair')">2. Connect Phone</button>
         </div>
+
+        <div class="tabs" id="netTabs" style="display:none">
+          <button class="tab active" data-net="lan" onclick="switchNet('lan')">Same Wi-Fi</button>
+          <button class="tab" data-net="tailscale" id="tsTab" onclick="switchNet('tailscale')" style="display:none">Tailscale</button>
+          <button class="tab" data-net="wireguard" id="wgTab" onclick="switchNet('wireguard')" style="display:none">WireGuard</button>
+        </div>
+
+        <div class="qr-title" id="qrHeading">Scan with the ControlX App</div>
+        <p class="qr-desc" id="qrDesc">Open <strong>ControlX</strong> on your phone and tap <strong>Scan QR Code</strong>.</p>
 
         <div class="qr-box" id="qrBox">__INITIAL_QR_SVG__</div>
         <div class="url-box" id="baseUrl">__INITIAL_BASE_URL__</div>
 
-        <div class="pin-row">
+        <button class="btn primary" id="nextStepBtn" onclick="setQrMode('pair')" style="display:none">
+          App Installed? Continue to Connect &rarr;
+        </button>
+
+        <div class="pin-row" id="pinRow">
           <div>
-            <div style="font-size:11px;color:rgba(235,235,245,0.6);text-transform:uppercase;letter-spacing:.07em;font-weight:600;">One-Time Pairing PIN</div>
+            <div style="font-size:11px;color:rgba(235,235,245,0.58);text-transform:uppercase;letter-spacing:.06em;font-weight:600;">Manual Pairing PIN</div>
             <div class="pin" id="pinVal">__INITIAL_PIN__</div>
-            <div class="ttl" id="pinTtl">Rotates automatically in __INITIAL_TTL__s</div>
+            <div class="ttl" id="pinTtl">Refreshes in __INITIAL_TTL__s</div>
           </div>
           <button class="btn" onclick="rotatePin()">New PIN</button>
         </div>
@@ -288,28 +348,51 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
 
       <section class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
         <div>
-          <h2>2. Connect &amp; Control</h2>
-          <ol class="steps">
-            <li>Connect your smartphone to the <strong>same Wi-Fi</strong> (or Tailscale VPN) as this laptop.</li>
-            <li>Scan the QR code with your phone camera (or open the URL shown on the left in Safari / Chrome).</li>
-            <li>Tap <strong>Pair &amp; Connect</strong> — the 6-digit PIN is pre-filled automatically.</li>
-            <li>Optional: tap <strong>Share &rarr; Add to Home Screen</strong> for a full-screen iOS-style remote app.</li>
-          </ol>
+          <div class="section-h" style="margin-top:0;">Simple 3-Step Setup</div>
 
-          <div class="tip">
-            <strong>Phone can't load the page?</strong> Run <code>Setup-Firewall-Admin.bat</code> once so Windows Firewall allows TCP port <span id="portSpan">__INITIAL_PORT__</span> on your home Wi-Fi.
+          <div class="guide-step">
+            <div class="num">1</div>
+            <div>
+              <h3>Join the same Wi-Fi</h3>
+              <p>Make sure both your phone and this laptop are connected to the same Wi-Fi network.</p>
+            </div>
           </div>
 
-          <h2 style="margin-top:20px;">Paired Smartphones (<span id="devCount">0</span>)</h2>
-          <div id="devList"><div class="sub">No smartphones paired yet.</div></div>
+          <div class="guide-step">
+            <div class="num">2</div>
+            <div>
+              <h3>Install the phone app (first time only)</h3>
+              <p>Click <strong>1. Get Phone App</strong> on the left and scan the QR code with your normal phone camera to download and install <strong>ControlX</strong>.</p>
+            </div>
+          </div>
+
+          <div class="guide-step">
+            <div class="num">3</div>
+            <div>
+              <h3>Scan to connect</h3>
+              <p>Open <strong>ControlX</strong> on your phone, tap <strong>Scan QR Code</strong>, and point at the <strong>2. Connect Phone</strong> QR code.</p>
+            </div>
+          </div>
+
+          <details class="help">
+            <summary>Phone can't connect? Tap here for help</summary>
+            <div style="margin-top:8px;">
+              1. Confirm phone &amp; laptop are on the same Wi-Fi.<br/>
+              2. If Windows blocked it, re-run <strong>Setup ControlX</strong> and click <strong>Yes</strong> on the Windows permission prompt.<br/>
+              3. iPhone users: scan the <strong>2. Connect Phone</strong> QR with the iPhone Camera app to open in Safari, then tap Share &rarr; Add to Home Screen.
+            </div>
+          </details>
+
+          <div class="section-h">Paired Phones (<span id="devCount">0</span>)</div>
+          <div id="devList"><div class="sub">No phones paired yet.</div></div>
         </div>
 
         <div class="row" style="border-top:1px solid rgba(255,255,255,0.09); padding-top:14px;">
           <label style="display:flex;align-items:center;gap:10px;font-size:13px;cursor:pointer;">
             <input type="checkbox" class="ios-toggle" id="startupChk" onchange="toggleStartup(this.checked)" />
-            <span>Start on Windows login</span>
+            <span>Start automatically with Windows</span>
           </label>
-          <button class="btn danger" onclick="emergencyDisconnect()">Disconnect All</button>
+          <button class="btn danger" onclick="emergencyDisconnect()">Disconnect</button>
         </div>
       </section>
     </div>
@@ -317,13 +400,20 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
 
   <script>
     let currentNet = 'lan';
-    let lastQrUrl = '';
+    let qrMode = 'pair';
+    let lastQrKey = '';
 
     function switchNet(net) {
       currentNet = net;
       document.querySelectorAll('.tab').forEach(function (t) {
         t.classList.toggle('active', t.dataset.net === net);
       });
+      refresh();
+    }
+
+    function setQrMode(mode) {
+      qrMode = mode;
+      lastQrKey = '';
       refresh();
     }
 
@@ -337,43 +427,64 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
         var res = await fetch('/api/v1/local/pairing-qr?network=' + encodeURIComponent(currentNet));
         if (!res.ok) return;
         var d = await res.json();
-        document.getElementById('hostSub').textContent = d.hostname + ' · ControlX Agent v' + d.version;
-        document.getElementById('portSpan').textContent = d.port;
-        document.getElementById('baseUrl').textContent = d.base_url;
+        document.getElementById('hostSub').textContent = d.hostname + ' · Ready on your Wi-Fi';
         document.getElementById('pinVal').textContent = d.pin;
-        document.getElementById('pinTtl').textContent = 'Rotates automatically in ' + d.expires_in_seconds + 's';
+        document.getElementById('pinTtl').textContent = 'Refreshes in ' + d.expires_in_seconds + 's';
         document.getElementById('startupChk').checked = Boolean(d.startup_enabled);
 
+        var hasRemote = Boolean(d.tailscale_ip || d.wireguard_ip);
+        document.getElementById('netTabs').style.display = hasRemote ? '' : 'none';
         document.getElementById('tsTab').style.display = d.tailscale_ip ? '' : 'none';
         document.getElementById('wgTab').style.display = d.wireguard_ip ? '' : 'none';
 
-        if (d.qr_url !== lastQrUrl && d.qr_svg) {
-          lastQrUrl = d.qr_url;
-          document.getElementById('qrBox').innerHTML = d.qr_svg;
+        document.getElementById('stepBar').style.display = d.apk_available ? '' : 'none';
+        if (!d.apk_available) qrMode = 'pair';
+
+        document.getElementById('btnStepApk').classList.toggle('active', qrMode === 'apk');
+        document.getElementById('btnStepPair').classList.toggle('active', qrMode === 'pair');
+        document.getElementById('nextStepBtn').style.display = qrMode === 'apk' ? '' : 'none';
+        document.getElementById('pinRow').style.display = qrMode === 'apk' ? 'none' : '';
+
+        var activeKey = qrMode === 'apk' ? ('apk:' + d.apk_url) : ('pair:' + d.qr_url);
+        var activeSvg = qrMode === 'apk' ? d.apk_qr_svg : d.qr_svg;
+        document.getElementById('qrHeading').textContent =
+          qrMode === 'apk' ? 'Download ControlX for Android' : 'Scan with the ControlX App';
+        document.getElementById('qrDesc').innerHTML =
+          qrMode === 'apk'
+            ? 'Point your normal <strong>phone camera</strong> here, open the link, and install.'
+            : 'Open <strong>ControlX</strong> on your phone and tap <strong>Scan QR Code</strong>.';
+        document.getElementById('baseUrl').textContent = qrMode === 'apk' ? d.apk_url : d.base_url;
+
+        if (activeKey !== lastQrKey && activeSvg) {
+          lastQrKey = activeKey;
+          document.getElementById('qrBox').innerHTML = activeSvg;
         }
 
         var dot = document.getElementById('statusDot');
         var st = document.getElementById('statusText');
+        var banner = document.getElementById('connectedBanner');
         if (d.active_sessions > 0) {
           dot.classList.add('live');
-          st.textContent = d.active_sessions + ' smartphone connected';
+          st.textContent = d.active_sessions + ' phone connected';
+          banner.classList.add('show');
         } else {
           dot.classList.remove('live');
-          st.textContent = 'Waiting for smartphone';
+          st.textContent = 'Ready to connect';
+          banner.classList.remove('show');
         }
 
         var devs = d.devices || [];
         document.getElementById('devCount').textContent = devs.length;
         var list = document.getElementById('devList');
         if (!devs.length) {
-          list.innerHTML = '<div class="sub">No smartphones paired yet.</div>';
+          list.innerHTML = '<div class="sub">No phones paired yet.</div>';
         } else {
           list.innerHTML = devs.map(function (dev) {
             return (
               '<div class="device-item">' +
                 '<div><strong>' + escapeHtml(dev.device_name) + '</strong>' +
                 '<div class="device-meta">' + escapeHtml(dev.last_ip || 'Paired') + '</div></div>' +
-                '<button class="btn danger" data-revoke-id="' + escapeHtml(dev.token_id) + '">Revoke</button>' +
+                '<button class="btn danger" data-revoke-id="' + escapeHtml(dev.token_id) + '">Remove</button>' +
               '</div>'
             );
           }).join('');
@@ -390,7 +501,7 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
 
     async function rotatePin() {
       await fetch('/api/v1/local/pairing-pin/rotate', { method: 'POST' });
-      lastQrUrl = '';
+      lastQrKey = '';
       refresh();
     }
 
@@ -427,7 +538,7 @@ async def local_pairing_dashboard(request: Request) -> HTMLResponse:
     initial = build_pairing_payload(request, network="lan")
     html = (
         PAIRING_PAGE_HTML
-        .replace("__INITIAL_HOST__", f"{initial['hostname']} · ControlX Agent v{initial['version']}")
+        .replace("__INITIAL_HOST__", f"{initial['hostname']} · Ready on your Wi-Fi")
         .replace("__INITIAL_QR_SVG__", initial["qr_svg"] or "QR unavailable")
         .replace("__INITIAL_BASE_URL__", str(initial["base_url"]))
         .replace("__INITIAL_PIN__", str(initial["pin"]))

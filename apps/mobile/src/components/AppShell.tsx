@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { ScreenId, useControlX } from '../contexts/ControlXContext';
 import { StatusBadge } from './StatusBadge';
+import { ControlXLogo } from './ControlXLogo';
 
 const NAV_ITEMS: Array<{ id: ScreenId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'dashboard', label: 'Controls', icon: LayoutGrid },
@@ -35,9 +36,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             onClick={() => setScreen('dashboard')}
             className="ios-press flex items-center gap-2.5 text-left"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#1C1C1E] border border-white/10">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#0A84FF]" />
-            </div>
+            <ControlXLogo className="h-9 w-9 shrink-0" />
             <div>
               <div className="text-[15px] font-semibold tracking-[-0.02em] text-white leading-tight">ControlX</div>
               <div className="max-w-[130px] truncate text-[11px] text-white/50">
