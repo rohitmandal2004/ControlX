@@ -1,0 +1,354 @@
+"""Comprehensive automated test suite for ControlX Agent."""
+from __future__ import annotations
+
+import json
+import os
+import time
+import uuid
+from pathlib import Path
+
+import pytest
+from aiortc import RTCPeerConnection
+from fastapi.testclient import TestClient
+
+from app.server import create_app
+from app.system.network import classify_ip
+from app.utils.config import AgentSettings
+from app.websocket.protocol import PROTOCOL_VERSION
+
+
+@pytest.fixture()
+def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    monkeypatch.setenv("CONTROLX_POWER_DRY_RUN", "true")
+    settings = AgentSettings(
+        host="127.0.0.1",
+        port=18765,
+        discovery_port=18766,
+        enable_mdns=False,
+        enable_udp_discovery=False,
+        data_dir=tmp_path / "controlx_data",
+    )
+    app = create_app(settings)
+    with TestClient(app) as tc:
+        yield tc
+
+
+def _pair_device(client: TestClient, name: str = "Pixel 9 Pro") -> dict:
+    pin_resp = client.get("/api/v1/local/pairing-pin")
+    assert pin_resp.status_code == 200
+    pin = pin_resp.json()["pin"]
+    assert len(pin) == 6
+
+    pair_resp = client.post(
+        "/api/v1/pair/confirm",
+        json={"pin": pin, "device_name": name, "device_type": "android"},
+    )
+    assert pair_resp.status_code == 200
+    return pair_resp.json()
+
+
+def _cmd(session_id: str, token_id: str, cmd_type: str, payload: dict | None = None, req_id: str | None = None, ts: int | None = None) -> dict:
+    return {
+        "version": PROTOCOL_VERSION,
+        "request_id": req_id or str(uuid.uuid4()),
+        "type": cmd_type,
+        "payload": payload or {},
+        "timestamp": ts if ts is not None else int(time.time() * 1000),
+        "auth": {"token_id": token_id, "session_id": session_id},
+    }
+
+
+def test_health_diagnostics_and_network_classification(client: TestClient) -> None:
+    health = client.get("/api/v1/health")
+    assert health.status_code == 200
+    assert health.json()["status"] == "ok"
+
+    diag = client.get("/api/v1/diagnostics")
+    assert diag.status_code == 200
+    assert "interfaces" in diag.json()
+    assert "webrtc_available" in diag.json()
+
+    caps = client.get("/api/v1/capabilities")
+    assert caps.status_code == 200
+    assert len(caps.json()["approved_apps"]) >= 5
+
+    # Verify Local vs Tailscale vs Remote classification
+    assert classify_ip("192.168.1.42") == "local"
+    assert classify_ip("127.0.0.1") == "local"
+    assert classify_ip("100.88.12.34") == "tailscale"
+    assert classify_ip("8.8.8.8") == "remote"
+
+
+def test_unauthorized_access_rejected(client: TestClient) -> None:
+    assert client.get("/api/v1/devices").status_code == 401
+    assert client.get("/api/v1/history").status_code == 401
+    assert client.post("/api/v1/security/emergency-disconnect", json={}).status_code == 401
+
+    with pytest.raises(Exception):
+        with client.websocket_connect("/ws?token=invalid_token_value_1234567890"):
+            pass
+
+
+def test_pairing_security_one_time_pin_and_hashed_storage(client: TestClient) -> None:
+    pin_resp = client.get("/api/v1/local/pairing-pin")
+    pin = pin_resp.json()["pin"]
+
+    # Wrong PIN fails
+    bad = client.post("/api/v1/pair/confirm", json={"pin": "000000" if pin != "000000" else "999999", "device_name": "Bad"})
+    assert bad.status_code == 401
+
+    # Valid PIN succeeds
+    ok = client.post("/api/v1/pair/confirm", json={"pin": pin, "device_name": "Galaxy S25"})
+    assert ok.status_code == 200
+    paired = ok.json()
+    raw_token = paired["token"]
+    assert len(raw_token) >= 40
+
+    # One-time PIN cannot be reused
+    reuse = client.post("/api/v1/pair/confirm", json={"pin": pin, "device_name": "Attacker"})
+    assert reuse.status_code == 401
+
+    # Verify raw token is NEVER stored in plaintext on disk
+    state_file = client.app.state.settings.data_dir / "security_state.json"
+    content = state_file.read_text(encoding="utf-8")
+    assert raw_token not in content
+    assert paired["token_id"] in content
+
+
+def test_websocket_core_controls_and_replay_protection(client: TestClient) -> None:
+    paired = _pair_device(client)
+    token = paired["token"]
+    token_id = paired["token_id"]
+
+    with client.websocket_connect(f"/ws?token={token}") as ws:
+        ready = ws.receive_json()
+        assert ready["kind"] == "event"
+        assert ready["event"] == "session.ready"
+        sid = ready["data"]["session_id"]
+
+        # Heartbeat
+        ws.send_json(_cmd(sid, token_id, "ping", {"client_time": int(time.time() * 1000)}))
+        pong = ws.receive_json()
+        assert pong["kind"] == "pong"
+
+        # Touchpad mouse move, click, scroll, drag
+        ws.send_json(_cmd(sid, token_id, "mouse.move", {"dx": 15.5, "dy": -8.2}))
+        assert ws.receive_json()["kind"] == "ack"
+
+        ws.send_json(_cmd(sid, token_id, "mouse.click", {"button": "left", "double": True}))
+        assert ws.receive_json()["kind"] == "ack"
+
+        ws.send_json(_cmd(sid, token_id, "mouse.scroll", {"dx": 0, "dy": -5}))
+        assert ws.receive_json()["kind"] == "ack"
+
+        ws.send_json(_cmd(sid, token_id, "mouse.drag", {"state": "start", "button": "left"}))
+        assert ws.receive_json()["data"]["dragging"] is True
+        ws.send_json(_cmd(sid, token_id, "mouse.drag", {"state": "end"}))
+        assert ws.receive_json()["data"]["dragging"] is False
+
+        # Keyboard text, key, shortcut, macro
+        ws.send_json(_cmd(sid, token_id, "keyboard.text", {"text": "Hello ControlX!"}))
+        assert ws.receive_json()["data"]["length"] == 15
+
+        ws.send_json(_cmd(sid, token_id, "keyboard.key", {"key": "enter", "modifiers": ["ctrl"]}))
+        assert ws.receive_json()["kind"] == "ack"
+
+        ws.send_json(_cmd(sid, token_id, "keyboard.shortcut", {"keys": ["ctrl", "c"]}))
+        assert ws.receive_json()["kind"] == "ack"
+
+        ws.send_json(_cmd(sid, token_id, "keyboard.macro", {"steps": [{"text": "abc"}, {"key": "tab"}]}))
+        assert ws.receive_json()["data"]["executed_steps"] == 2
+
+        # Media controls
+        ws.send_json(_cmd(sid, token_id, "media.action", {"action": "play_pause"}))
+        assert ws.receive_json()["kind"] == "ack"
+
+        ws.send_json(_cmd(sid, token_id, "media.volume", {"level": 65}))
+        assert ws.receive_json()["data"]["volume"] == 65
+
+        ws.send_json(_cmd(sid, token_id, "media.brightness", {"level": 80}))
+        assert ws.receive_json()["data"]["brightness"] == 80
+
+        # System telemetry & allowlist security
+        ws.send_json(_cmd(sid, token_id, "system.info"))
+        sys_ack = ws.receive_json()
+        assert sys_ack["kind"] == "ack"
+        assert sys_ack["data"]["memory_total_gb"] > 0
+
+        # Disallowed shell / arbitrary app launch MUST be blocked
+        ws.send_json(_cmd(sid, token_id, "system.launch", {"app_id": "powershell.exe -c whoami"}))
+        err_launch = ws.receive_json()
+        assert err_launch["kind"] == "error"
+        assert err_launch["code"] == "PERMISSION_DENIED"
+
+        # Unconfirmed power action MUST be blocked
+        ws.send_json(_cmd(sid, token_id, "system.power", {"action": "shutdown", "confirmed": False}))
+        err_power = ws.receive_json()
+        assert err_power["kind"] == "error"
+        assert err_power["code"] == "PERMISSION_DENIED"
+
+        # Confirmed power action succeeds in dry-run test mode
+        ws.send_json(_cmd(sid, token_id, "system.power", {"action": "lock", "confirmed": True}))
+        ok_power = ws.receive_json()
+        assert ok_power["kind"] == "ack"
+        assert ok_power["data"]["action"] == "lock"
+
+        # Presentation controls & laser
+        ws.send_json(_cmd(sid, token_id, "presentation.action", {"action": "next"}))
+        assert ws.receive_json()["kind"] == "ack"
+
+        ws.send_json(_cmd(sid, token_id, "presentation.laser", {"x": 0.4, "y": 0.6, "active": True}))
+        laser_ack = ws.receive_json()
+        assert laser_ack["data"]["active"] is True
+
+        # Replay / duplicate request_id protection
+        fixed_id = str(uuid.uuid4())
+        ws.send_json(_cmd(sid, token_id, "mouse.move", {"dx": 1, "dy": 1}, req_id=fixed_id))
+        assert ws.receive_json()["kind"] == "ack"
+        ws.send_json(_cmd(sid, token_id, "mouse.move", {"dx": 1, "dy": 1}, req_id=fixed_id))
+        dup_err = ws.receive_json()
+        assert dup_err["kind"] == "error"
+        assert dup_err["code"] == "DUPLICATE_REQUEST"
+
+        # Stale timestamp protection
+        stale_ts = int(time.time() * 1000) - 120_000
+        ws.send_json(_cmd(sid, token_id, "mouse.move", {"dx": 1, "dy": 1}, ts=stale_ts))
+        stale_err = ws.receive_json()
+        assert stale_err["kind"] == "error"
+        assert stale_err["code"] == "STALE_TIMESTAMP"
+
+
+def test_device_permissions_history_and_revocation(client: TestClient) -> None:
+    paired = _pair_device(client, "OnePlus 13")
+    headers = {"Authorization": f"Bearer {paired['token']}"}
+    token_id = paired["token_id"]
+
+    # Disable power permission
+    patch = client.patch(
+        f"/api/v1/devices/{token_id}/permissions",
+        headers=headers,
+        json={
+            "mouse": True,
+            "keyboard": True,
+            "media": True,
+            "system": True,
+            "power": False,
+            "presentation": True,
+            "screen": True,
+        },
+    )
+    assert patch.status_code == 200
+    assert patch.json()["device"]["permissions"]["power"] is False
+
+    with client.websocket_connect(f"/ws?token={paired['token']}") as ws:
+        ready = ws.receive_json()
+        sid = ready["data"]["session_id"]
+
+        # Power action now denied even when confirmed=True
+        ws.send_json(_cmd(sid, token_id, "system.power", {"action": "lock", "confirmed": True}))
+        denied = ws.receive_json()
+        assert denied["kind"] == "error"
+        assert denied["code"] == "PERMISSION_DENIED"
+
+    # Connection history recorded
+    hist = client.get("/api/v1/history", headers=headers)
+    assert hist.status_code == 200
+    assert len(hist.json()["history"]) >= 1
+
+    # Revoke device
+    rev = client.delete(f"/api/v1/devices/{token_id}", headers=headers)
+    assert rev.status_code == 200
+    assert rev.json()["revoked"] is True
+
+    # Subsequent auth with revoked token fails
+    assert client.get("/api/v1/devices", headers=headers).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_webrtc_screen_streaming_handshake(client: TestClient) -> None:
+    paired = _pair_device(client, "Pixel Tablet")
+    token = paired["token"]
+    token_id = paired["token_id"]
+
+    pc = RTCPeerConnection()
+    pc.addTransceiver("video", direction="recvonly")
+    offer = await pc.createOffer()
+    await pc.setLocalDescription(offer)
+
+    try:
+        with client.websocket_connect(f"/ws?token={token}") as ws:
+            ready = ws.receive_json()
+            sid = ready["data"]["session_id"]
+
+            ws.send_json(_cmd(sid, token_id, "screen.monitors"))
+            mon_ack = ws.receive_json()
+            assert mon_ack["kind"] == "ack"
+            assert len(mon_ack["data"]["monitors"]) >= 1
+
+            ws.send_json(
+                _cmd(
+                    sid,
+                    token_id,
+                    "screen.offer",
+                    {
+                        "sdp": pc.localDescription.sdp,
+                        "type": pc.localDescription.type,
+                        "monitor_id": 1,
+                        "resolution": "480p",
+                        "fps": 15,
+                        "quality": "low",
+                    },
+                )
+            )
+            ans_ack = ws.receive_json()
+            assert ans_ack["kind"] == "ack"
+            assert ans_ack["data"]["type"] == "answer"
+            assert "v=0" in ans_ack["data"]["sdp"]
+
+            ws.send_json(_cmd(sid, token_id, "screen.quality", {"resolution": "720p", "quality": "high"}))
+            qual_ack = ws.receive_json()
+            assert qual_ack["data"]["resolution"] == "720p"
+            assert qual_ack["data"]["quality"] == "high"
+
+            ws.send_json(_cmd(sid, token_id, "screen.input", {"action": "click", "x": 0.5, "y": 0.5, "monitor_id": 1}))
+            inp_ack = ws.receive_json()
+            assert inp_ack["kind"] == "ack"
+
+            ws.send_json(_cmd(sid, token_id, "screen.stop"))
+            stop_ack = ws.receive_json()
+            assert stop_ack["data"]["stopped"] is True
+    finally:
+        await pc.close()
+
+
+def test_pin_lockout_and_emergency_disconnect_and_pwa_serving(client: TestClient) -> None:
+    # Verify built mobile PWA is served directly by the agent
+    index = client.get("/")
+    assert index.status_code == 200
+    assert "ControlX" in index.text
+
+    manifest = client.get("/manifest.webmanifest")
+    assert manifest.status_code == 200
+    assert "ControlX Remote" in manifest.text
+
+    # Verify PIN lockout after 5 wrong attempts
+    for _ in range(5):
+        resp = client.post("/api/v1/pair/confirm", json={"pin": "000000", "device_name": "BruteForce"})
+        assert resp.status_code == 401
+    assert resp.json()["detail"] == "PIN_LOCKED"
+
+    # Rotate PIN and pair cleanly
+    rot = client.post("/api/v1/local/pairing-pin/rotate")
+    assert rot.status_code == 200
+    paired = _pair_device(client, "Emergency Test Phone")
+    headers = {"Authorization": f"Bearer {paired['token']}"}
+
+    em = client.post(
+        "/api/v1/security/emergency-disconnect",
+        headers=headers,
+        json={"revoke_all": True, "lock_workstation": False},
+    )
+    assert em.status_code == 200
+    assert em.json()["revoked_devices"] >= 1
+    assert client.get("/api/v1/devices", headers=headers).status_code == 401
+

@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+*.spec.bak
+.pytest_cache/
+.coverage
+
+# Node / Vite
+node_modules/
+apps/mobile/dist/
+apps/mobile/.vite/
+*.local
+
+# ControlX runtime secrets & config
+.controlx/
+*.controlx.json
+controlx_config.json
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+*.swp
+*.tsbuildinfo

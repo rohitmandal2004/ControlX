@@ -1,0 +1,435 @@
+import {
+  CommandEnvelope,
+  CommandType,
+  ConnectionHistoryEntry,
+  DevicePermissions,
+  PairedDevice,
+  PROTOCOL_VERSION,
+  ServerMessage,
+} from '../../../../shared/protocol/types';
+
+export type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting';
+
+export interface StoredConnectionConfig {
+  host: string;
+  port: number;
+  useTls: boolean;
+  networkPreference: 'local' | 'remote';
+  token: string;
+  tokenId: string;
+  deviceName: string;
+  laptopName: string;
+}
+
+export interface AgentDiagnostics {
+  hostname: string;
+  port: number;
+  bind_mode: string;
+  client_ip: string;
+  client_network_mode: 'local' | 'tailscale' | 'wireguard' | 'remote';
+  interfaces: {
+    lan_ips: string[];
+    tailscale_ips: string[];
+    wireguard_ips: string[];
+    primary_lan_ip: string | null;
+    primary_tailscale_ip: string | null;
+    primary_wireguard_ip: string | null;
+    remote_ready: boolean;
+  };
+  mdns_active: boolean;
+  udp_discovery_active: boolean;
+  webrtc_available: boolean;
+  active_sessions: number;
+  startup_enabled: boolean;
+}
+
+export interface SessionReadyData {
+  session_id: string;
+  token_id: string;
+  laptop_name: string;
+  network_mode: 'local' | 'tailscale' | 'wireguard' | 'remote';
+  permissions: DevicePermissions;
+  webrtc_available: boolean;
+}
+
+function generateRequestId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `req_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+}
+
+export function buildHttpBase(host: string, port: number, useTls: boolean): string {
+  const cleanHost = host.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  const proto = useTls ? 'https' : 'http';
+  return `${proto}://${cleanHost}:${port}`;
+}
+
+export function buildWsUrl(host: string, port: number, useTls: boolean, token: string): string {
+  const cleanHost = host.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  const proto = useTls ? 'wss' : 'ws';
+  return `${proto}://${cleanHost}:${port}/ws?token=${encodeURIComponent(token)}`;
+}
+
+export class ControlXClient {
+  private ws: WebSocket | null = null;
+  private config: StoredConnectionConfig | null = null;
+  private sessionId: string | null = null;
+  private state: ConnectionState = 'disconnected';
+  private reconnectTimer: number | null = null;
+  private heartbeatTimer: number | null = null;
+  private reconnectAttempt = 0;
+  private manualDisconnect = false;
+
+  private pending = new Map<
+    string,
+    { resolve: (data: unknown) => void; reject: (err: Error) => void; timer: number }
+  >();
+
+  public onStateChange: ((state: ConnectionState) => void) | null = null;
+  public onSessionReady: ((data: SessionReadyData) => void) | null = null;
+  public onLatencyUpdate: ((latencyMs: number) => void) | null = null;
+  public onServerEvent: ((event: string, data: unknown) => void) | null = null;
+  public onError: ((message: string) => void) | null = null;
+
+  private setState(next: ConnectionState) {
+    this.state = next;
+    this.onStateChange?.(next);
+  }
+
+  public getState(): ConnectionState {
+    return this.state;
+  }
+
+  public connect(config: StoredConnectionConfig) {
+    this.config = config;
+    this.manualDisconnect = false;
+    this.reconnectAttempt = 0;
+    this.openSocket();
+  }
+
+  public disconnect() {
+    this.manualDisconnect = true;
+    this.clearTimers();
+    this.rejectAllPending('Disconnected');
+    if (this.ws) {
+      try {
+        this.ws.close(1000, 'user_disconnect');
+      } catch {
+        // ignore
+      }
+      this.ws = null;
+    }
+    this.sessionId = null;
+    this.setState('disconnected');
+  }
+
+  private openSocket() {
+    if (!this.config) return;
+    this.clearTimers();
+    if (this.ws) {
+      try {
+        this.ws.close();
+      } catch {
+        // ignore
+      }
+      this.ws = null;
+    }
+
+    this.setState(this.reconnectAttempt > 0 ? 'reconnecting' : 'connecting');
+    const url = buildWsUrl(this.config.host, this.config.port, this.config.useTls, this.config.token);
+
+    try {
+      const ws = new WebSocket(url);
+      this.ws = ws;
+
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data) as ServerMessage;
+          this.handleMessage(msg);
+        } catch {
+          // ignore malformed frame
+        }
+      };
+
+      ws.onclose = (evt) => {
+        this.clearHeartbeat();
+        this.rejectAllPending('Connection closed');
+        this.sessionId = null;
+
+        if (evt.code === 4001 || evt.code === 4003) {
+          this.manualDisconnect = true;
+          this.setState('disconnected');
+          this.onError?.('Authentication rejected or device was revoked. Please pair again.');
+          return;
+        }
+
+        if (!this.manualDisconnect) {
+          this.scheduleReconnect();
+        } else {
+          this.setState('disconnected');
+        }
+      };
+
+      ws.onerror = () => {
+        // onclose will trigger reconnect
+      };
+    } catch {
+      this.scheduleReconnect();
+    }
+  }
+
+  private handleMessage(msg: ServerMessage) {
+    if (msg.kind === 'event') {
+      if (msg.event === 'session.ready') {
+        const ready = msg.data as SessionReadyData;
+        this.sessionId = ready.session_id;
+        this.reconnectAttempt = 0;
+        this.setState('connected');
+        this.startHeartbeat();
+        this.onSessionReady?.(ready);
+      } else {
+        this.onServerEvent?.(msg.event, msg.data);
+      }
+      return;
+    }
+
+    if (msg.kind === 'pong') {
+      const rtt = Math.max(1, Date.now() - msg.client_time);
+      this.onLatencyUpdate?.(rtt);
+      const entry = this.pending.get(msg.request_id);
+      if (entry) {
+        window.clearTimeout(entry.timer);
+        this.pending.delete(msg.request_id);
+        entry.resolve(rtt);
+      }
+      return;
+    }
+
+    if (msg.kind === 'ack') {
+      const entry = this.pending.get(msg.request_id);
+      if (entry) {
+        window.clearTimeout(entry.timer);
+        this.pending.delete(msg.request_id);
+        entry.resolve(msg.data);
+      }
+      return;
+    }
+
+    if (msg.kind === 'error') {
+      if (msg.request_id && this.pending.has(msg.request_id)) {
+        const entry = this.pending.get(msg.request_id)!;
+        window.clearTimeout(entry.timer);
+        this.pending.delete(msg.request_id);
+        entry.reject(new Error(`${msg.code}: ${msg.message}`));
+      } else {
+        this.onError?.(`${msg.code}: ${msg.message}`);
+      }
+    }
+  }
+
+  private startHeartbeat() {
+    this.clearHeartbeat();
+    const pingOnce = () => {
+      if (this.state !== 'connected') return;
+      this.sendCommand('ping', { client_time: Date.now() }, 4000).catch(() => {
+        // heartbeat timeout
+      });
+    };
+    pingOnce();
+    this.heartbeatTimer = window.setInterval(pingOnce, 5000);
+  }
+
+  private clearHeartbeat() {
+    if (this.heartbeatTimer !== null) {
+      window.clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+  }
+
+  private clearTimers() {
+    this.clearHeartbeat();
+    if (this.reconnectTimer !== null) {
+      window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+  }
+
+  private scheduleReconnect() {
+    this.reconnectAttempt += 1;
+    const delayMs = Math.min(15000, 1000 * Math.pow(1.7, Math.min(this.reconnectAttempt - 1, 6)));
+    this.setState('reconnecting');
+    this.reconnectTimer = window.setTimeout(() => {
+      if (!this.manualDisconnect) {
+        this.openSocket();
+      }
+    }, delayMs);
+  }
+
+  private rejectAllPending(reason: string) {
+    for (const [, entry] of this.pending) {
+      window.clearTimeout(entry.timer);
+      entry.reject(new Error(reason));
+    }
+    this.pending.clear();
+  }
+
+  /** Send a structured, authenticated command and await ack. */
+  public sendCommand<T = unknown>(
+    type: CommandType,
+    payload: Record<string, unknown> = {},
+    timeoutMs = 8000
+  ): Promise<T> {
+    return new Promise((resolve, reject) => {
+      if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.sessionId || !this.config) {
+        reject(new Error('Not connected to ControlX Agent'));
+        return;
+      }
+
+      const requestId = generateRequestId();
+      const envelope: CommandEnvelope = {
+        version: PROTOCOL_VERSION,
+        request_id: requestId,
+        type,
+        payload,
+        timestamp: Date.now(),
+        auth: {
+          token_id: this.config.tokenId,
+          session_id: this.sessionId,
+        },
+      };
+
+      const timer = window.setTimeout(() => {
+        this.pending.delete(requestId);
+        reject(new Error(`Command '${type}' timed out`));
+      }, timeoutMs);
+
+      this.pending.set(requestId, {
+        resolve: (d) => resolve(d as T),
+        reject,
+        timer,
+      });
+
+      this.ws.send(JSON.stringify(envelope));
+    });
+  }
+
+  /** Fire-and-forget for high-frequency relative mouse/laser frames (still protocol-valid). */
+  public sendFireAndForget(type: CommandType, payload: Record<string, unknown>) {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.sessionId || !this.config) {
+      return;
+    }
+    const envelope: CommandEnvelope = {
+      version: PROTOCOL_VERSION,
+      request_id: generateRequestId(),
+      type,
+      payload,
+      timestamp: Date.now(),
+      auth: {
+        token_id: this.config.tokenId,
+        session_id: this.sessionId,
+      },
+    };
+    this.ws.send(JSON.stringify(envelope));
+  }
+}
+
+// REST helpers
+export async function fetchDiagnostics(host: string, port: number, useTls: boolean): Promise<AgentDiagnostics> {
+  const res = await fetch(`${buildHttpBase(host, port, useTls)}/api/v1/diagnostics`);
+  if (!res.ok) throw new Error(`Agent unreachable (HTTP ${res.status})`);
+  return res.json();
+}
+
+export async function confirmPairing(
+  host: string,
+  port: number,
+  useTls: boolean,
+  pin: string,
+  deviceName: string
+): Promise<{
+  token: string;
+  token_id: string;
+  device_name: string;
+  expires_at: string;
+  permissions: DevicePermissions;
+  laptop_name: string;
+  network_mode: 'local' | 'tailscale' | 'wireguard' | 'remote';
+}> {
+  const res = await fetch(`${buildHttpBase(host, port, useTls)}/api/v1/pair/confirm`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin, device_name: deviceName, device_type: 'android' }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.detail || `Pairing failed (HTTP ${res.status})`);
+  }
+  return data;
+}
+
+export async function fetchPairedDevices(config: StoredConnectionConfig): Promise<PairedDevice[]> {
+  const res = await fetch(`${buildHttpBase(config.host, config.port, config.useTls)}/api/v1/devices`, {
+    headers: { Authorization: `Bearer ${config.token}` },
+  });
+  if (!res.ok) throw new Error(`Failed to fetch devices (${res.status})`);
+  const data = await res.json();
+  return data.devices || [];
+}
+
+export async function revokePairedDevice(config: StoredConnectionConfig, tokenId: string): Promise<void> {
+  const res = await fetch(`${buildHttpBase(config.host, config.port, config.useTls)}/api/v1/devices/${tokenId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${config.token}` },
+  });
+  if (!res.ok) throw new Error(`Failed to revoke device (${res.status})`);
+}
+
+export async function updatePairedDevicePermissions(
+  config: StoredConnectionConfig,
+  tokenId: string,
+  permissions: DevicePermissions
+): Promise<PairedDevice> {
+  const res = await fetch(
+    `${buildHttpBase(config.host, config.port, config.useTls)}/api/v1/devices/${tokenId}/permissions`,
+    {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${config.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(permissions),
+    }
+  );
+  if (!res.ok) throw new Error(`Failed to update permissions (${res.status})`);
+  const data = await res.json();
+  return data.device;
+}
+
+export async function fetchConnectionHistory(config: StoredConnectionConfig): Promise<ConnectionHistoryEntry[]> {
+  const res = await fetch(`${buildHttpBase(config.host, config.port, config.useTls)}/api/v1/history`, {
+    headers: { Authorization: `Bearer ${config.token}` },
+  });
+  if (!res.ok) throw new Error(`Failed to fetch history (${res.status})`);
+  const data = await res.json();
+  return data.history || [];
+}
+
+export async function triggerEmergencyDisconnect(
+  config: StoredConnectionConfig,
+  revokeAll: boolean,
+  lockWorkstation: boolean
+): Promise<void> {
+  const res = await fetch(
+    `${buildHttpBase(config.host, config.port, config.useTls)}/api/v1/security/emergency-disconnect`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${config.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ revoke_all: revokeAll, lock_workstation: lockWorkstation }),
+    }
+  );
+  if (!res.ok) throw new Error(`Emergency disconnect failed (${res.status})`);
+}

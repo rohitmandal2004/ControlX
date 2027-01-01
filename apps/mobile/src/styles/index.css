@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #0A0D0C;
+  --bg-surface: #111614;
+  --bg-elevated: #181F1C;
+  --bg-interactive: #1F2824;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --text-primary: #F2F5F3;
+  --text-secondary: #9BA8A2;
+  --text-muted: #64726C;
+  --accent: #10B981;
+  --accent-hover: #34D399;
+  --accent-pressed: #059669;
+  --danger: #EF4444;
+  --warning: #F59E0B;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  overscroll-behavior: none;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.surface-panel {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1.25rem;
+  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.65);
+}
+
+.surface-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1rem;
+}
+
+.glass-dock {
+  background-color: rgba(17, 22, 20, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.safe-pb {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 12px);
+}
+
+.safe-pt {
+  padding-top: max(env(safe-area-inset-top, 0px), 12px);
+}
+
+/* Custom sleek range slider */
+input[type="range"].cx-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--bg-interactive);
+  outline: none;
+}
+
+input[type="range"].cx-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: var(--accent);
+  border: 3px solid #0A0D0C;
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.45);
+  cursor: pointer;
+}

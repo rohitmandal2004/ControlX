@@ -1,0 +1,136 @@
+"""FastAPI application factory for ControlX Agent."""
+from __future__ import annotations
+
+import logging
+import socket
+import time
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import AsyncIterator
+
+from fastapi import FastAPI, Query, WebSocket
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from app import __version__
+from app.api.routes import router as api_router
+from app.controllers.input_controller import InputController
+from app.controllers.media_controller import MediaController
+from app.controllers.presentation_controller import PresentationController
+from app.controllers.system_controller import SystemController
+from app.security.manager import SecurityManager
+from app.streaming.webrtc import ScreenStreamManager
+from app.system.network import DiscoveryService
+from app.utils.config import AgentSettings
+from app.utils.logging_setup import setup_logging
+from app.websocket.manager import WebSocketManager
+
+logger = logging.getLogger("controlx.server")
+
+
+def _resolve_mobile_dist() -> Path | None:
+    # Support both monorepo dev layout and PyInstaller bundled layout
+    candidates = [
+        Path(__file__).resolve().parents[1] / "mobile_dist",
+        Path(__file__).resolve().parents[2] / "mobile" / "dist",
+    ]
+    for path in candidates:
+        if (path / "index.html").is_file():
+            return path
+    return None
+
+
+def create_app(settings: AgentSettings | None = None) -> FastAPI:
+    cfg = settings or AgentSettings.from_env()
+    setup_logging(cfg.data_dir / "logs", level=cfg.log_level)
+
+    security = SecurityManager(
+        data_dir=cfg.data_dir,
+        token_ttl_days=cfg.token_ttl_days,
+        pin_ttl_seconds=cfg.pin_ttl_seconds,
+    )
+    input_ctrl = InputController()
+    media_ctrl = MediaController(input_ctrl)
+    system_ctrl = SystemController()
+    presentation_ctrl = PresentationController(input_ctrl)
+    stream_mgr = ScreenStreamManager()
+    ws_manager = WebSocketManager(
+        security=security,
+        input_ctrl=input_ctrl,
+        media_ctrl=media_ctrl,
+        system_ctrl=system_ctrl,
+        presentation_ctrl=presentation_ctrl,
+        stream_mgr=stream_mgr,
+    )
+    discovery = DiscoveryService(
+        hostname=socket.gethostname(),
+        port=cfg.port,
+        discovery_port=cfg.discovery_port,
+        enable_mdns=cfg.enable_mdns,
+        enable_udp=cfg.enable_udp_discovery,
+    )
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        await discovery.start()
+        pin, ttl = security.get_active_pin()
+        logger.info("ControlX Agent v%s ready on %s:%d | Pairing PIN: %s (TTL %ds)", __version__, cfg.host, cfg.port, pin, ttl)
+        try:
+            yield
+        finally:
+            await ws_manager.emergency_disconnect_all(revoke_all=False, lock_workstation=False)
+            await stream_mgr.stop_all()
+            await discovery.stop()
+            logger.info("ControlX Agent shut down cleanly.")
+
+    app = FastAPI(
+        title="ControlX Agent",
+        version=__version__,
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+
+    app.state.settings = cfg
+    app.state.started_at = time.time()
+    app.state.security = security
+    app.state.input_ctrl = input_ctrl
+    app.state.media_ctrl = media_ctrl
+    app.state.system_ctrl = system_ctrl
+    app.state.presentation_ctrl = presentation_ctrl
+    app.state.stream_mgr = stream_mgr
+    app.state.ws_manager = ws_manager
+    app.state.discovery = discovery
+
+    app.include_router(api_router)
+
+    @app.websocket("/ws")
+    async def websocket_endpoint(websocket: WebSocket, token: str | None = Query(default=None)) -> None:
+        header_auth = websocket.headers.get("authorization")
+        resolved_token = token
+        if not resolved_token and header_auth and header_auth.lower().startswith("bearer "):
+            resolved_token = header_auth.split(" ", 1)[1].strip()
+        await ws_manager.handle_connection(websocket, resolved_token)
+
+    # Optionally serve the built Android PWA directly from the agent
+    mobile_dist = _resolve_mobile_dist()
+    if mobile_dist is not None:
+        assets_dir = mobile_dist / "assets"
+        if assets_dir.is_dir():
+            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        async def serve_pwa(full_path: str) -> FileResponse:
+            candidate = (mobile_dist / full_path).resolve()
+            if full_path and candidate.is_file() and str(candidate).startswith(str(mobile_dist.resolve())):
+                return FileResponse(str(candidate))
+            return FileResponse(str(mobile_dist / "index.html"))
+
+    return app

@@ -1,0 +1,228 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { CommandType, DevicePermissions, SystemTelemetry } from '../../../../shared/protocol/types';
+import {
+  ConnectionState,
+  ControlXClient,
+  SessionReadyData,
+  StoredConnectionConfig,
+} from '../services/controlxClient';
+
+export type ScreenId =
+  | 'welcome'
+  | 'pair'
+  | 'dashboard'
+  | 'touchpad'
+  | 'keyboard'
+  | 'media'
+  | 'system'
+  | 'presentation'
+  | 'screen'
+  | 'settings';
+
+export interface TouchpadPreferences {
+  sensitivity: number;
+  acceleration: boolean;
+  haptics: boolean;
+  naturalScroll: boolean;
+}
+
+const STORAGE_CONN_KEY = 'controlx.connection.v1';
+const STORAGE_PREFS_KEY = 'controlx.touchpad_prefs.v1';
+
+const DEFAULT_PREFS: TouchpadPreferences = {
+  sensitivity: 1.5,
+  acceleration: true,
+  haptics: true,
+  naturalScroll: true,
+};
+
+interface ControlXContextValue {
+  screen: ScreenId;
+  setScreen: (s: ScreenId) => void;
+  connectionConfig: StoredConnectionConfig | null;
+  connectionState: ConnectionState;
+  latencyMs: number | null;
+  session: SessionReadyData | null;
+  telemetry: SystemTelemetry | null;
+  lastError: string | null;
+  clearError: () => void;
+  touchpadPrefs: TouchpadPreferences;
+  updateTouchpadPrefs: (patch: Partial<TouchpadPreferences>) => void;
+  saveAndConnect: (cfg: StoredConnectionConfig) => void;
+  disconnect: () => void;
+  forgetDevice: () => void;
+  sendCommand: <T = unknown>(type: CommandType, payload?: Record<string, unknown>) => Promise<T>;
+  sendFast: (type: CommandType, payload: Record<string, unknown>) => void;
+  refreshTelemetry: () => Promise<void>;
+  permissions: DevicePermissions | null;
+}
+
+const ControlXContext = createContext<ControlXContextValue | null>(null);
+
+function loadStoredConfig(): StoredConnectionConfig | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_CONN_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as StoredConnectionConfig;
+  } catch {
+    return null;
+  }
+}
+
+function loadPrefs(): TouchpadPreferences {
+  try {
+    const raw = localStorage.getItem(STORAGE_PREFS_KEY);
+    if (!raw) return DEFAULT_PREFS;
+    return { ...DEFAULT_PREFS, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
+
+export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const clientRef = useRef<ControlXClient | null>(null);
+  if (!clientRef.current) {
+    clientRef.current = new ControlXClient();
+  }
+
+  const [connectionConfig, setConnectionConfig] = useState<StoredConnectionConfig | null>(() => loadStoredConfig());
+  const [screen, setScreen] = useState<ScreenId>(() => (loadStoredConfig() ? 'dashboard' : 'welcome'));
+  const [connectionState, setConnectionState] = useState<ConnectionState>('disconnected');
+  const [latencyMs, setLatencyMs] = useState<number | null>(null);
+  const [session, setSession] = useState<SessionReadyData | null>(null);
+  const [telemetry, setTelemetry] = useState<SystemTelemetry | null>(null);
+  const [lastError, setLastError] = useState<string | null>(null);
+  const [touchpadPrefs, setTouchpadPrefs] = useState<TouchpadPreferences>(() => loadPrefs());
+
+  const refreshTelemetry = useCallback(async () => {
+    try {
+      const data = await clientRef.current!.sendCommand<SystemTelemetry>('system.info', {});
+      setTelemetry(data);
+    } catch {
+      // ignore if disconnected
+    }
+  }, []);
+
+  useEffect(() => {
+    const client = clientRef.current!;
+    client.onStateChange = (st) => {
+      setConnectionState(st);
+      if (st === 'disconnected') {
+        setLatencyMs(null);
+      }
+    };
+    client.onSessionReady = (ready) => {
+      setSession(ready);
+      setLastError(null);
+      client
+        .sendCommand<SystemTelemetry>('system.info', {})
+        .then((t) => setTelemetry(t))
+        .catch(() => {});
+    };
+    client.onLatencyUpdate = (ms) => setLatencyMs(ms);
+    client.onError = (msg) => setLastError(msg);
+
+    const existing = loadStoredConfig();
+    if (existing) {
+      client.connect(existing);
+    }
+
+    return () => {
+      client.disconnect();
+    };
+  }, []);
+
+  // Poll real telemetry every 6 seconds while connected
+  useEffect(() => {
+    if (connectionState !== 'connected') return;
+    const id = window.setInterval(() => {
+      refreshTelemetry();
+    }, 6000);
+    return () => window.clearInterval(id);
+  }, [connectionState, refreshTelemetry]);
+
+  const saveAndConnect = useCallback((cfg: StoredConnectionConfig) => {
+    localStorage.setItem(STORAGE_CONN_KEY, JSON.stringify(cfg));
+    setConnectionConfig(cfg);
+    setLastError(null);
+    clientRef.current!.connect(cfg);
+    setScreen('dashboard');
+  }, []);
+
+  const disconnect = useCallback(() => {
+    clientRef.current!.disconnect();
+  }, []);
+
+  const forgetDevice = useCallback(() => {
+    clientRef.current!.disconnect();
+    localStorage.removeItem(STORAGE_CONN_KEY);
+    setConnectionConfig(null);
+    setSession(null);
+    setTelemetry(null);
+    setScreen('pair');
+  }, []);
+
+  const updateTouchpadPrefs = useCallback((patch: Partial<TouchpadPreferences>) => {
+    setTouchpadPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      localStorage.setItem(STORAGE_PREFS_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  const sendCommand = useCallback(<T = unknown>(type: CommandType, payload: Record<string, unknown> = {}) => {
+    return clientRef.current!.sendCommand<T>(type, payload);
+  }, []);
+
+  const sendFast = useCallback((type: CommandType, payload: Record<string, unknown>) => {
+    clientRef.current!.sendFireAndForget(type, payload);
+  }, []);
+
+  const value = useMemo<ControlXContextValue>(
+    () => ({
+      screen,
+      setScreen,
+      connectionConfig,
+      connectionState,
+      latencyMs,
+      session,
+      telemetry,
+      lastError,
+      clearError: () => setLastError(null),
+      touchpadPrefs,
+      updateTouchpadPrefs,
+      saveAndConnect,
+      disconnect,
+      forgetDevice,
+      sendCommand,
+      sendFast,
+      refreshTelemetry,
+      permissions: session?.permissions ?? null,
+    }),
+    [
+      screen,
+      connectionConfig,
+      connectionState,
+      latencyMs,
+      session,
+      telemetry,
+      lastError,
+      touchpadPrefs,
+      updateTouchpadPrefs,
+      saveAndConnect,
+      disconnect,
+      forgetDevice,
+      sendCommand,
+      sendFast,
+      refreshTelemetry,
+    ]
+  );
+
+  return <ControlXContext.Provider value={value}>{children}</ControlXContext.Provider>;
+};
+
+export function useControlX(): ControlXContextValue {
+  const ctx = useContext(ControlXContext);
+  if (!ctx) throw new Error('useControlX must be used inside ControlXProvider');
+  return ctx;
+}

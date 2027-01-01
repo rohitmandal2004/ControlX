@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://controlx.local/schemas/protocol.v1.json",
+  "title": "ControlX Command Protocol v1.0.0",
+  "type": "object",
+  "required": ["version", "request_id", "type", "payload", "timestamp", "auth"],
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "description": "Unique UUIDv4 or monotonic identifier per command for deduplication and replay protection."
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "ping",
+        "mouse.move",
+        "mouse.click",
+        "mouse.scroll",
+        "mouse.drag",
+        "mouse.position",
+        "keyboard.text",
+        "keyboard.key",
+        "keyboard.shortcut",
+        "keyboard.macro",
+        "media.action",
+        "media.volume",
+        "media.brightness",
+        "media.state",
+        "system.info",
+        "system.apps",
+        "system.windows",
+        "system.window.switch",
+        "system.launch",
+        "system.power",
+        "presentation.action",
+        "presentation.laser",
+        "screen.monitors",
+        "screen.offer",
+        "screen.ice",
+        "screen.quality",
+        "screen.stop",
+        "screen.input",
+        "session.emergency_disconnect"
+      ]
+    },
+    "payload": {
+      "type": "object"
+    },
+    "timestamp": {
+      "type": "integer",
+      "description": "Client UTC timestamp in milliseconds."
+    },
+    "auth": {
+      "type": "object",
+      "required": ["token_id", "session_id"],
+      "properties": {
+        "token_id": { "type": "string" },
+        "session_id": { "type": "string" }
+      }
+    }
+  }
+}
