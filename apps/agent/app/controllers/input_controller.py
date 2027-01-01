@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import ctypes
 import logging
+import os
 import sys
 import time
 from typing import Any
@@ -117,13 +118,33 @@ if IS_WINDOWS:
     KEYEVENTF_UNICODE = 0x0004
 
 
+def _enable_windows_dpi_awareness() -> None:
+    """Ensure Win32 SetCursorPos matches physical monitor coordinates reported by mss."""
+    if not IS_WINDOWS:
+        return
+    try:
+        # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4
+        ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+    except Exception:
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
+
+
 class InputController:
     """Executes mouse and keyboard input safely without any shell invocation."""
 
     def __init__(self) -> None:
-        self.backend = "win32_sendinput" if IS_WINDOWS else "headless_virtual"
+        self._dry_run = os.environ.get("CONTROLX_INPUT_DRY_RUN", "false").lower() == "true"
+        if not self._dry_run:
+            _enable_windows_dpi_awareness()
+        self._use_win32 = IS_WINDOWS and not self._dry_run
+        self.backend = "win32_sendinput" if self._use_win32 else "headless_virtual"
         self._dragging = False
         self._drag_button = "left"
+        self._rem_x = 0.0
+        self._rem_y = 0.0
         # Virtual state for headless testing / diagnostics
         self._virtual_x = 960.0
         self._virtual_y = 540.0
@@ -139,9 +160,13 @@ class InputController:
         ctypes.windll.user32.SendInput(len(inputs), ctypes.byref(arr), ctypes.sizeof(INPUT))
 
     def move_relative(self, dx: float, dy: float) -> dict[str, Any]:
-        ix = int(round(dx))
-        iy = int(round(dy))
-        if IS_WINDOWS:
+        total_x = dx + self._rem_x
+        total_y = dy + self._rem_y
+        ix = int(round(total_x))
+        iy = int(round(total_y))
+        self._rem_x = total_x - ix
+        self._rem_y = total_y - iy
+        if self._use_win32:
             if ix != 0 or iy != 0:
                 inp = INPUT(
                     type=INPUT_MOUSE,
@@ -155,7 +180,7 @@ class InputController:
         return {"dx": ix, "dy": iy}
 
     def set_absolute_position(self, x: int, y: int) -> dict[str, Any]:
-        if IS_WINDOWS:
+        if self._use_win32:
             ctypes.windll.user32.SetCursorPos(int(x), int(y))
         else:
             self._virtual_x = float(x)
@@ -169,7 +194,7 @@ class InputController:
             raise ValueError(f"Unsupported mouse button: {button}")
 
         repeats = 2 if double else 1
-        if IS_WINDOWS:
+        if self._use_win32:
             down_flag, up_flag = {
                 "left": (MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP),
                 "right": (MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP),
@@ -189,7 +214,7 @@ class InputController:
     def scroll(self, dx: float = 0.0, dy: float = 0.0) -> dict[str, Any]:
         ix = int(round(dx))
         iy = int(round(dy))
-        if IS_WINDOWS:
+        if self._use_win32:
             events: list[Any] = []
             if iy != 0:
                 # Positive dy scrolls up in Win32 (WHEEL_DELTA = 120)
@@ -221,7 +246,7 @@ class InputController:
         if state not in ("start", "move", "end"):
             raise ValueError(f"Invalid drag state: {state}")
 
-        if IS_WINDOWS:
+        if self._use_win32:
             down_flag = MOUSEEVENTF_LEFTDOWN if btn == "left" else MOUSEEVENTF_RIGHTDOWN
             up_flag = MOUSEEVENTF_LEFTUP if btn == "left" else MOUSEEVENTF_RIGHTUP
             if state == "start":
@@ -250,7 +275,7 @@ class InputController:
     def type_text(self, text: str) -> dict[str, Any]:
         if len(text) > 1000:
             raise ValueError("Text payload exceeds maximum length of 1000 characters.")
-        if IS_WINDOWS:
+        if self._use_win32:
             inputs: list[Any] = []
             for ch in text:
                 if ch == "\n":
@@ -289,7 +314,7 @@ class InputController:
                 raise ValueError(f"Unsupported modifier: {m}")
             mod_vks.append(mvk)
 
-        if IS_WINDOWS:
+        if self._use_win32:
             events: list[Any] = []
             for mvk in mod_vks:
                 events.append(INPUT(type=INPUT_KEYBOARD, ki=KEYBDINPUT(mvk, 0, 0, 0, None)))
@@ -313,7 +338,7 @@ class InputController:
                 raise ValueError(f"Unsupported shortcut key: {k}")
             vks.append(vk)
 
-        if IS_WINDOWS:
+        if self._use_win32:
             events: list[Any] = []
             for vk in vks:
                 events.append(INPUT(type=INPUT_KEYBOARD, ki=KEYBDINPUT(vk, 0, 0, 0, None)))

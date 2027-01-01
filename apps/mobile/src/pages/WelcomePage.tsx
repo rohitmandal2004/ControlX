@@ -1,28 +1,27 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import { ShieldCheck, Wifi, MousePointer2, Monitor, ArrowRight } from 'lucide-react';
 import { useControlX } from '../contexts/ControlXContext';
 
 const FEATURES = [
   {
     icon: MousePointer2,
-    title: 'Precision Input',
-    desc: 'Smooth multi-touch trackpad, full keyboard, shortcuts, and presentation laser.',
+    title: 'Trackpad & Keyboard',
+    desc: 'Multi-touch cursor, scroll, drag, live native typing, and custom shortcuts.',
   },
   {
     icon: Wifi,
-    title: 'Local & Remote Mesh',
-    desc: 'Works over local Wi-Fi or across networks via private Tailscale / WireGuard.',
+    title: 'Local Wi-Fi & Tailscale',
+    desc: 'Instant LAN connection or private encrypted control across networks.',
   },
   {
     icon: Monitor,
-    title: 'WebRTC Remote View',
-    desc: 'Optional low-latency screen stream with multi-monitor switching and direct touch.',
+    title: 'Remote Display',
+    desc: 'Low-latency WebRTC screen view with monitor switching and touch input.',
   },
   {
     icon: ShieldCheck,
-    title: 'Zero-Trust Security',
-    desc: 'One-time pairing PIN, SHA-256 hashed tokens, replay guard, and allowlisted controls.',
+    title: 'One-Time PIN Security',
+    desc: 'QR pairing, SHA-256 hashed tokens, replay guard, and instant revocation.',
   },
 ];
 
@@ -31,64 +30,53 @@ export const WelcomePage: React.FC = () => {
 
   return (
     <div className="safe-pt safe-pb flex min-h-full flex-col justify-between px-6 py-8">
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <div className="mb-8 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-emerald-500/40 bg-[#111614]">
-            <span className="h-3.5 w-3.5 rounded-full bg-emerald-400" />
+      <div>
+        <div className="mb-7 flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-[13px] bg-[#1C1C1E] border border-white/10">
+            <span className="h-3.5 w-3.5 rounded-full bg-[#0A84FF]" />
           </div>
           <div>
-            <p className="text-xs font-semibold tracking-[0.14em] text-emerald-400 uppercase">ControlX</p>
-            <p className="text-xs text-[#9BA8A2]">Wireless Laptop Remote System</p>
+            <p className="text-[14px] font-semibold text-white">ControlX</p>
+            <p className="text-[12px] text-white/50">Windows Laptop Remote</p>
           </div>
         </div>
 
-        <h1 className="text-3xl font-semibold tracking-tight text-[#F2F5F3]">
-          Complete control of your Windows laptop, right from your hand.
+        <h1 className="ios-title-lg text-[30px] text-white">
+          Control your laptop directly from your phone.
         </h1>
-        <p className="mt-3 text-sm leading-relaxed text-[#9BA8A2]">
-          Pair securely with your Windows 10/11 ControlX Agent in seconds. Control cursor, keyboard,
-          media, presentations, system telemetry, and live screen over local Wi-Fi or Tailscale.
+        <p className="mt-2.5 text-[15px] leading-relaxed text-white/60">
+          Scan the QR code from your Windows ControlX Hub to link this device over Wi-Fi or Tailscale.
         </p>
 
-        <div className="mt-8 space-y-3">
-          {FEATURES.map((feat, idx) => {
+        <div className="ios-card mt-7 divide-y divide-white/[0.08] overflow-hidden">
+          {FEATURES.map((feat) => {
             const Icon = feat.icon;
             return (
-              <motion.div
-                key={feat.title}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.08 * (idx + 1), duration: 0.35 }}
-                className="surface-elevated flex items-start gap-3.5 p-4"
-              >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">
+              <div key={feat.title} className="flex items-center gap-3.5 px-4 py-3.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#0A84FF]/15 text-[#0A84FF]">
                   <Icon className="h-4.5 w-4.5" />
                 </div>
-                <div>
-                  <h2 className="text-sm font-semibold text-[#F2F5F3]">{feat.title}</h2>
-                  <p className="mt-0.5 text-xs leading-relaxed text-[#9BA8A2]">{feat.desc}</p>
+                <div className="min-w-0">
+                  <h2 className="text-[14px] font-semibold text-white">{feat.title}</h2>
+                  <p className="mt-0.5 text-[12px] leading-snug text-white/55">{feat.desc}</p>
                 </div>
-              </motion.div>
+              </div>
             );
           })}
         </div>
-      </motion.div>
+      </div>
 
       <div className="mt-8 space-y-3">
         <button
           type="button"
           onClick={() => setScreen('pair')}
-          className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-5 text-sm font-semibold text-[#06120D] transition-colors hover:bg-emerald-400 active:bg-emerald-600"
+          className="ios-press flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-[#0A84FF] px-6 text-[16px] font-semibold text-white"
         >
-          <span>Pair with Windows Laptop</span>
-          <ArrowRight className="h-4 w-4" />
+          <span>Pair Laptop</span>
+          <ArrowRight className="h-4.5 w-4.5" />
         </button>
-        <p className="text-center text-[11px] text-[#64726C]">
-          Requires ControlX Agent running on your Windows 10/11 laptop.
+        <p className="text-center text-[11px] text-white/40">
+          Requires ControlX running on your Windows 10/11 laptop.
         </p>
       </div>
     </div>

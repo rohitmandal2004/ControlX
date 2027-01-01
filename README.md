@@ -26,6 +26,10 @@ controlx/
 
 ## Quick Start & Deployment
 
-- **Production Deployment (Windows Release, Firewall, Tailscale HTTPS, Android PWA)**: See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+1. **One-Time Firewall Setup (Windows)**: Double-click `Setup-Firewall-Admin.bat` (allows TCP `8765` & UDP `8766` on Private networks and switches home Wi-Fi to Private).
+2. **Launch ControlX on Laptop**: Double-click `Start-ControlX.bat` — starts silently in the Windows System Tray and opens the **Local QR Pairing Hub** (`http://127.0.0.1:8765/local/pair`).
+3. **Connect from Smartphone (Android / iOS)**: Scan the QR code with your phone camera, tap **Pair & Connect**, and optionally tap **Add to Home Screen** to install as a full-screen remote app.
+
+- **Production Deployment (Windows Release, Firewall, Tailscale HTTPS, PWA)**: See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - **Local Development Setup**: See [docs/SETUP.md](docs/SETUP.md).
 - **Architecture, Security & API**: See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SECURITY.md](docs/SECURITY.md), and [docs/API.md](docs/API.md).

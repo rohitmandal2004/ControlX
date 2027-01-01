@@ -1,15 +1,59 @@
 """Media playback, system audio volume, and display brightness controller."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+import gc
 import logging
 import sys
-from typing import Any
+from typing import Any, Callable, TypeVar
 
 from app.controllers.input_controller import InputController
 
 logger = logging.getLogger("controlx.media")
 
 IS_WINDOWS = sys.platform == "win32"
+T = TypeVar("T")
+
+
+def _init_com_thread() -> None:
+    if not IS_WINDOWS:
+        return
+    try:
+        import comtypes
+
+        comtypes.CoInitialize()
+    except Exception:
+        pass
+    try:
+        import pythoncom
+
+        pythoncom.CoInitialize()
+    except Exception:
+        pass
+
+
+class _WindowsComWorker:
+    """Dedicated single-threaded STA worker so COM objects (pycaw/WMI) never cross threads."""
+
+    def __init__(self) -> None:
+        self._executor = ThreadPoolExecutor(
+            max_workers=1,
+            thread_name_prefix="controlx-com",
+            initializer=_init_com_thread,
+        )
+
+    def run(self, fn: Callable[[], T]) -> T:
+        def _wrapped() -> T:
+            try:
+                return fn()
+            finally:
+                # Release transient COM proxies on this STA thread before returning
+                gc.collect(0)
+
+        return self._executor.submit(_wrapped).result(timeout=5.0)
+
+
+_COM_WORKER: _WindowsComWorker | None = _WindowsComWorker() if IS_WINDOWS else None
 
 
 class MediaController:
@@ -24,21 +68,49 @@ class MediaController:
         self._last_brightness: int | None = None
         self._probe_capabilities()
 
+    def _run_com(self, fn: Callable[[], T]) -> T:
+        if _COM_WORKER is not None:
+            return _COM_WORKER.run(fn)
+        return fn()
+
     def _probe_capabilities(self) -> None:
-        if IS_WINDOWS:
+        if not IS_WINDOWS:
+            return
+
+        def _probe() -> tuple[bool, int | None, bool | None, bool, int | None]:
+            vol_ok = False
+            vol_val: int | None = None
+            muted_val: bool | None = None
+            bright_ok = False
+            bright_val: int | None = None
             try:
-                import pycaw.pycaw  # noqa: F401
-                self._volume_supported = True
-            except Exception:
-                self._volume_supported = False
+                ep = self._get_win_volume_interface()
+                vol_val = int(round(ep.GetMasterVolumeLevelScalar() * 100))
+                muted_val = bool(ep.GetMute())
+                vol_ok = True
+                del ep
+            except Exception as exc:
+                logger.debug("pycaw volume probe failed: %s", exc)
             try:
                 import screen_brightness_control as sbc
+
                 levels = sbc.get_brightness()
                 if levels:
-                    self._brightness_supported = True
-                    self._last_brightness = int(levels[0])
-            except Exception:
-                self._brightness_supported = False
+                    bright_ok = True
+                    bright_val = int(levels[0])
+            except Exception as exc:
+                logger.debug("Brightness probe failed: %s", exc)
+            return vol_ok, vol_val, muted_val, bright_ok, bright_val
+
+        try:
+            vol_ok, vol_val, muted_val, bright_ok, bright_val = self._run_com(_probe)
+            self._volume_supported = vol_ok
+            self._last_volume = vol_val
+            self._last_muted = muted_val
+            self._brightness_supported = bright_ok
+            self._last_brightness = bright_val
+        except Exception as exc:
+            logger.debug("COM capability probe failed: %s", exc)
 
     def capabilities(self) -> dict[str, bool]:
         return {
@@ -53,6 +125,9 @@ class MediaController:
         from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
 
         devices = AudioUtilities.GetSpeakers()
+        # pycaw >= 2025 exposes EndpointVolume directly on the AudioDevice wrapper
+        if hasattr(devices, "EndpointVolume"):
+            return devices.EndpointVolume
         interface = devices.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
         return cast(interface, POINTER(IAudioEndpointVolume))
 
@@ -61,25 +136,35 @@ class MediaController:
         muted = self._last_muted
         brightness = self._last_brightness
 
-        if IS_WINDOWS and self._volume_supported:
+        if IS_WINDOWS and (self._volume_supported or self._brightness_supported):
+            def _read() -> tuple[int | None, bool | None, int | None]:
+                v, m, b = vol, muted, brightness
+                if self._volume_supported:
+                    try:
+                        ep = self._get_win_volume_interface()
+                        v = int(round(ep.GetMasterVolumeLevelScalar() * 100))
+                        m = bool(ep.GetMute())
+                        del ep
+                    except Exception as exc:
+                        logger.debug("Volume read failed: %s", exc)
+                if self._brightness_supported:
+                    try:
+                        import screen_brightness_control as sbc
+
+                        levels = sbc.get_brightness()
+                        if levels:
+                            b = int(levels[0])
+                    except Exception as exc:
+                        logger.debug("Brightness read failed: %s", exc)
+                return v, m, b
+
             try:
-                ep = self._get_win_volume_interface()
-                vol = int(round(ep.GetMasterVolumeLevelScalar() * 100))
-                muted = bool(ep.GetMute())
+                vol, muted, brightness = self._run_com(_read)
                 self._last_volume = vol
                 self._last_muted = muted
+                self._last_brightness = brightness
             except Exception as exc:
-                logger.debug("Volume read failed: %s", exc)
-
-        if IS_WINDOWS and self._brightness_supported:
-            try:
-                import screen_brightness_control as sbc
-                levels = sbc.get_brightness()
-                if levels:
-                    brightness = int(levels[0])
-                    self._last_brightness = brightness
-            except Exception as exc:
-                logger.debug("Brightness read failed: %s", exc)
+                logger.debug("Media state COM read failed: %s", exc)
 
         return {
             "volume": vol,
@@ -104,14 +189,19 @@ class MediaController:
             raise ValueError(f"Unsupported media action: {action}")
 
         if act == "mute" and IS_WINDOWS and self._volume_supported:
-            try:
+            def _toggle_mute() -> bool:
                 ep = self._get_win_volume_interface()
                 new_mute = not bool(ep.GetMute())
                 ep.SetMute(int(new_mute), None)
+                del ep
+                return new_mute
+
+            try:
+                new_mute = self._run_com(_toggle_mute)
                 self._last_muted = new_mute
                 return {"action": act, "muted": new_mute}
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("WASAPI mute toggle fallback to key: %s", exc)
 
         self.input_ctrl.press_key(key_mapping[act])
         return {"action": act, "dispatched_key": key_mapping[act]}
@@ -119,10 +209,21 @@ class MediaController:
     def set_volume(self, level: int) -> dict[str, Any]:
         clamped = max(0, min(100, int(level)))
         if IS_WINDOWS and self._volume_supported:
-            ep = self._get_win_volume_interface()
-            ep.SetMasterVolumeLevelScalar(clamped / 100.0, None)
-            self._last_volume = clamped
-            return {"volume": clamped, "applied": True}
+            def _apply_vol() -> None:
+                ep = self._get_win_volume_interface()
+                ep.SetMasterVolumeLevelScalar(clamped / 100.0, None)
+                if clamped > 0 and bool(ep.GetMute()):
+                    ep.SetMute(0, None)
+                del ep
+
+            try:
+                self._run_com(_apply_vol)
+                self._last_volume = clamped
+                if clamped > 0:
+                    self._last_muted = False
+                return {"volume": clamped, "applied": True}
+            except Exception as exc:
+                logger.warning("Failed to set WASAPI volume: %s", exc)
         self._last_volume = clamped
         return {
             "volume": clamped,
@@ -133,10 +234,17 @@ class MediaController:
     def set_brightness(self, level: int) -> dict[str, Any]:
         clamped = max(0, min(100, int(level)))
         if IS_WINDOWS and self._brightness_supported:
-            import screen_brightness_control as sbc
-            sbc.set_brightness(clamped)
-            self._last_brightness = clamped
-            return {"brightness": clamped, "applied": True}
+            def _apply_bright() -> None:
+                import screen_brightness_control as sbc
+
+                sbc.set_brightness(clamped)
+
+            try:
+                self._run_com(_apply_bright)
+                self._last_brightness = clamped
+                return {"brightness": clamped, "applied": True}
+            except Exception as exc:
+                logger.warning("Failed to set display brightness: %s", exc)
         self._last_brightness = clamped
         return {
             "brightness": clamped,

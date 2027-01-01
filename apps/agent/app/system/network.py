@@ -14,6 +14,34 @@ logger = logging.getLogger("controlx.network")
 
 TAILSCALE_NET = ipaddress.ip_network("100.64.0.0/10")
 
+VIRTUAL_ADAPTER_HINTS = (
+    "vethernet",
+    "wsl",
+    "hyper-v",
+    "docker",
+    "virtualbox",
+    "vbox",
+    "vmware",
+    "bluetooth",
+    "loopback",
+    "npcap",
+    "teredo",
+    "isatap",
+)
+
+
+def _detect_default_route_ip() -> str | None:
+    """Ask the OS routing table for the primary outbound local IP without sending packets."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            ip = s.getsockname()[0]
+            if ip and not ip.startswith("127."):
+                return ip
+    except OSError:
+        pass
+    return None
+
 
 def classify_ip(ip_str: str) -> str:
     """Classify an IP address into local, tailscale, wireguard, or remote."""
@@ -32,7 +60,8 @@ def classify_ip(ip_str: str) -> str:
 
 def detect_network_interfaces() -> dict[str, Any]:
     """Inspect active network adapters to identify LAN, Tailscale, and WireGuard addresses."""
-    lan_ips: list[str] = []
+    physical_lan_ips: list[str] = []
+    virtual_lan_ips: list[str] = []
     tailscale_ips: list[str] = []
     wireguard_ips: list[str] = []
 
@@ -54,6 +83,7 @@ def detect_network_interfaces() -> dict[str, Any]:
         if iface_name in stats and not stats[iface_name].isup:
             continue
         lower_name = iface_name.lower()
+        is_virtual = any(hint in lower_name for hint in VIRTUAL_ADAPTER_HINTS)
         for snic in iface_addrs:
             if snic.family != socket.AF_INET:
                 continue
@@ -72,8 +102,22 @@ def detect_network_interfaces() -> dict[str, Any]:
                 if ip_str not in wireguard_ips:
                     wireguard_ips.append(ip_str)
             elif ip_obj.is_private:
-                if ip_str not in lan_ips:
-                    lan_ips.append(ip_str)
+                target_list = virtual_lan_ips if is_virtual else physical_lan_ips
+                if ip_str not in target_list:
+                    target_list.append(ip_str)
+
+    # Prefer the OS default-route LAN IP first, then physical Wi-Fi/Ethernet, then virtual adapters
+    lan_ips = physical_lan_ips + [ip for ip in virtual_lan_ips if ip not in physical_lan_ips]
+    default_ip = _detect_default_route_ip()
+    if default_ip:
+        try:
+            default_obj = ipaddress.ip_address(default_ip)
+            if default_obj.is_private and default_obj not in TAILSCALE_NET:
+                if default_ip in lan_ips:
+                    lan_ips.remove(default_ip)
+                lan_ips.insert(0, default_ip)
+        except ValueError:
+            pass
 
     return {
         "lan_ips": lan_ips,

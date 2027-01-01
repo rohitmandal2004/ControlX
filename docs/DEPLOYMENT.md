@@ -26,7 +26,8 @@ Or open **GitHub → Actions → Release Windows Bundle → Run workflow**.
    ```powershell
    .\configure_firewall.ps1
    ```
-4. Launch ControlX silently in the Windows System Tray (no terminal window):
+4. Launch ControlX silently in the Windows System Tray (no terminal window):Hello ControlX!
+abc   
    ```powershell
    .\ControlXAgent\ControlXAgent.exe --tray
    ```

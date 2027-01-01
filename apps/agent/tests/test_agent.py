@@ -20,6 +20,7 @@ from app.websocket.protocol import PROTOCOL_VERSION
 @pytest.fixture()
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setenv("CONTROLX_POWER_DRY_RUN", "true")
+    monkeypatch.setenv("CONTROLX_INPUT_DRY_RUN", "true")
     settings = AgentSettings(
         host="127.0.0.1",
         port=18765,
@@ -351,4 +352,20 @@ def test_pin_lockout_and_emergency_disconnect_and_pwa_serving(client: TestClient
     assert em.status_code == 200
     assert em.json()["revoked_devices"] >= 1
     assert client.get("/api/v1/devices", headers=headers).status_code == 401
+
+
+def test_local_qr_pairing_hub_and_endpoints(client: TestClient) -> None:
+    # Local HTML QR pairing page renders cleanly
+    page = client.get("/local/pair")
+    assert page.status_code == 200
+    assert "ControlX Laptop Hub" in page.text
+
+    # Local pairing QR JSON returns valid PIN, URL, and SVG QR code
+    qr_resp = client.get("/api/v1/local/pairing-qr")
+    assert qr_resp.status_code == 200
+    data = qr_resp.json()
+    assert len(data["pin"]) == 6
+    assert "<svg" in data["qr_svg"]
+    assert f"pin={data['pin']}" in data["qr_url"]
+
 

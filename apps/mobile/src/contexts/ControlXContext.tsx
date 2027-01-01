@@ -26,6 +26,14 @@ export interface TouchpadPreferences {
   naturalScroll: boolean;
 }
 
+export interface QrPairingPrefill {
+  host?: string;
+  port?: number;
+  pin?: string;
+  useTls?: boolean;
+  mode?: 'local' | 'remote';
+}
+
 const STORAGE_CONN_KEY = 'controlx.connection.v1';
 const STORAGE_PREFS_KEY = 'controlx.touchpad_prefs.v1';
 
@@ -36,9 +44,39 @@ const DEFAULT_PREFS: TouchpadPreferences = {
   naturalScroll: true,
 };
 
+function consumeQrPrefillFromUrl(): QrPairingPrefill | null {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const pin = params.get('pin')?.replace(/\D/g, '').slice(0, 6);
+  const host = params.get('host')?.trim();
+  const portRaw = params.get('port');
+  const tlsRaw = params.get('tls');
+  const modeRaw = params.get('mode');
+
+  if (!pin && !host) return null;
+
+  // Immediately scrub sensitive PIN from browser address bar & history
+  try {
+    const cleanUrl = `${window.location.origin}${window.location.pathname}`;
+    window.history.replaceState({}, document.title, cleanUrl);
+  } catch {
+    // ignore
+  }
+
+  return {
+    host: host || undefined,
+    port: portRaw && !Number.isNaN(Number(portRaw)) ? Number(portRaw) : undefined,
+    pin: pin || undefined,
+    useTls: tlsRaw === '1' ? true : tlsRaw === '0' ? false : undefined,
+    mode: modeRaw === 'remote' ? 'remote' : modeRaw === 'local' ? 'local' : undefined,
+  };
+}
+
 interface ControlXContextValue {
   screen: ScreenId;
   setScreen: (s: ScreenId) => void;
+  qrPrefill: QrPairingPrefill | null;
+  clearQrPrefill: () => void;
   connectionConfig: StoredConnectionConfig | null;
   connectionState: ConnectionState;
   latencyMs: number | null;
@@ -85,8 +123,12 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     clientRef.current = new ControlXClient();
   }
 
+  const [qrPrefill, setQrPrefill] = useState<QrPairingPrefill | null>(() => consumeQrPrefillFromUrl());
   const [connectionConfig, setConnectionConfig] = useState<StoredConnectionConfig | null>(() => loadStoredConfig());
-  const [screen, setScreen] = useState<ScreenId>(() => (loadStoredConfig() ? 'dashboard' : 'welcome'));
+  const [screen, setScreen] = useState<ScreenId>(() => {
+    if (qrPrefill?.pin) return 'pair';
+    return loadStoredConfig() ? 'dashboard' : 'welcome';
+  });
   const [connectionState, setConnectionState] = useState<ConnectionState>('disconnected');
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [session, setSession] = useState<SessionReadyData | null>(null);
@@ -127,7 +169,18 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       client.connect(existing);
     }
 
+    const handleResume = () => {
+      if (document.visibilityState === 'visible') {
+        client.ensureConnected();
+      }
+    };
+    const handleOnline = () => client.ensureConnected();
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('online', handleOnline);
+
     return () => {
+      document.removeEventListener('visibilitychange', handleResume);
+      window.removeEventListener('online', handleOnline);
       client.disconnect();
     };
   }, []);
@@ -141,9 +194,12 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return () => window.clearInterval(id);
   }, [connectionState, refreshTelemetry]);
 
+  const clearQrPrefill = useCallback(() => setQrPrefill(null), []);
+
   const saveAndConnect = useCallback((cfg: StoredConnectionConfig) => {
     localStorage.setItem(STORAGE_CONN_KEY, JSON.stringify(cfg));
     setConnectionConfig(cfg);
+    setQrPrefill(null);
     setLastError(null);
     clientRef.current!.connect(cfg);
     setScreen('dashboard');
@@ -182,6 +238,8 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     () => ({
       screen,
       setScreen,
+      qrPrefill,
+      clearQrPrefill,
       connectionConfig,
       connectionState,
       latencyMs,
@@ -201,6 +259,8 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }),
     [
       screen,
+      qrPrefill,
+      clearQrPrefill,
       connectionConfig,
       connectionState,
       latencyMs,

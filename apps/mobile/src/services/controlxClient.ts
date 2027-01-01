@@ -108,6 +108,20 @@ export class ControlXClient {
     this.openSocket();
   }
 
+  public ensureConnected() {
+    if (!this.config || this.manualDisconnect) return;
+    if (!this.ws || this.ws.readyState === WebSocket.CLOSED || this.ws.readyState === WebSocket.CLOSING) {
+      this.reconnectAttempt = 0;
+      this.openSocket();
+    } else if (this.ws.readyState === WebSocket.OPEN && this.sessionId) {
+      this.sendCommand('ping', { client_time: Date.now() }, 3000).catch(() => {
+        if (!this.manualDisconnect) {
+          this.openSocket();
+        }
+      });
+    }
+  }
+
   public disconnect() {
     this.manualDisconnect = true;
     this.clearTimers();
@@ -314,7 +328,7 @@ export class ControlXClient {
     });
   }
 
-  /** Fire-and-forget for high-frequency relative mouse/laser frames (still protocol-valid). */
+  /** Fire-and-forget for high-frequency relative mouse/laser frames (skips redundant ack traffic). */
   public sendFireAndForget(type: CommandType, payload: Record<string, unknown>) {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.sessionId || !this.config) {
       return;
@@ -323,7 +337,7 @@ export class ControlXClient {
       version: PROTOCOL_VERSION,
       request_id: generateRequestId(),
       type,
-      payload,
+      payload: { ...payload, no_ack: true },
       timestamp: Date.now(),
       auth: {
         token_id: this.config.tokenId,

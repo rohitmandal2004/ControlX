@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import fractions
 import logging
+import threading
 import time
 from typing import Any, Awaitable, Callable
 
@@ -28,6 +29,16 @@ RESOLUTION_PRESETS: dict[str, tuple[int, int]] = {
     "720p": (1280, 720),
     "1080p": (1920, 1080),
 }
+
+
+def _fit_even_dimensions(src_w: int, src_h: int, max_w: int, max_h: int) -> tuple[int, int]:
+    """Scale (src_w, src_h) inside (max_w, max_h) preserving aspect ratio with even dimensions."""
+    if src_w <= 0 or src_h <= 0:
+        return max_w - (max_w % 2), max_h - (max_h % 2)
+    scale = min(1.0, max_w / src_w, max_h / src_h)
+    w = max(2, int(round(src_w * scale)) & ~1)
+    h = max(2, int(round(src_h * scale)) & ~1)
+    return w, h
 
 
 def list_monitors() -> list[dict[str, Any]]:
@@ -69,7 +80,7 @@ def list_monitors() -> list[dict[str, Any]]:
 
 
 class ScreenCaptureTrack(VideoStreamTrack):  # type: ignore[misc]
-    """Captures a selected monitor via mss and yields AV VideoFrames for aiortc."""
+    """Captures a selected monitor via thread-local mss and yields AV VideoFrames for aiortc."""
 
     kind = "video"
 
@@ -87,14 +98,14 @@ class ScreenCaptureTrack(VideoStreamTrack):  # type: ignore[misc]
         self.quality = quality if quality in ("low", "medium", "high") else "medium"
         self._start_time = time.time()
         self._frame_count = 0
-        self._sct: Any = None
+        self._thread_local = threading.local()
         self._headless = False
         try:
             import mss
 
-            self._sct = getattr(mss, "MSS", mss.mss)()
-            if len(self._sct.monitors) <= 1:
-                self._headless = True
+            with getattr(mss, "MSS", mss.mss)() as probe:
+                if len(probe.monitors) <= 1:
+                    self._headless = True
         except Exception:
             self._headless = True
 
@@ -120,18 +131,29 @@ class ScreenCaptureTrack(VideoStreamTrack):  # type: ignore[misc]
             "quality": self.quality,
         }
 
-    def _capture_rgb_array(self) -> np.ndarray:
-        target_w, target_h = RESOLUTION_PRESETS.get(self.resolution, (1280, 720))
-        if self.quality == "low":
-            target_w = min(target_w, 854)
-            target_h = min(target_h, 480)
+    def _get_thread_sct(self) -> Any:
+        sct = getattr(self._thread_local, "sct", None)
+        if sct is None:
+            import mss
 
-        if not self._headless and self._sct is not None:
+            sct = getattr(mss, "MSS", mss.mss)()
+            self._thread_local.sct = sct
+        return sct
+
+    def _capture_rgb_array(self) -> np.ndarray:
+        max_w, max_h = RESOLUTION_PRESETS.get(self.resolution, (1280, 720))
+        if self.quality == "low":
+            max_w = min(max_w, 854)
+            max_h = min(max_h, 480)
+
+        if not self._headless:
             try:
-                monitors = self._sct.monitors
+                sct = self._get_thread_sct()
+                monitors = sct.monitors
                 mon_idx = self.monitor_id if self.monitor_id < len(monitors) else 1
-                raw = self._sct.grab(monitors[mon_idx])
+                raw = sct.grab(monitors[mon_idx])
                 img = Image.frombytes("RGB", raw.size, raw.bgra, "raw", "BGRX")
+                target_w, target_h = _fit_even_dimensions(img.width, img.height, max_w, max_h)
                 if img.size != (target_w, target_h):
                     img = img.resize((target_w, target_h), Image.Resampling.BILINEAR)
                 return np.asarray(img)
@@ -140,6 +162,7 @@ class ScreenCaptureTrack(VideoStreamTrack):  # type: ignore[misc]
                 self._headless = True
 
         # Headless diagnostic frame (clearly marked when no physical display is available)
+        target_w, target_h = max_w - (max_w % 2), max_h - (max_h % 2)
         img = Image.new("RGB", (target_w, target_h), color=(14, 18, 16))
         draw = ImageDraw.Draw(img)
         draw.rectangle([24, 24, target_w - 24, target_h - 24], outline=(16, 185, 129), width=2)
@@ -168,12 +191,13 @@ class ScreenCaptureTrack(VideoStreamTrack):  # type: ignore[misc]
         return pts, fractions.Fraction(1, 90000)
 
     def stop(self) -> None:
-        if self._sct is not None:
+        sct = getattr(self._thread_local, "sct", None)
+        if sct is not None:
             try:
-                self._sct.close()
+                sct.close()
             except Exception:
                 pass
-            self._sct = None
+            self._thread_local.sct = None
         super().stop()
 
 

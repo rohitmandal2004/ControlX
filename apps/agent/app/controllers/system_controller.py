@@ -79,12 +79,19 @@ APPROVED_APPS: dict[str, dict[str, Any]] = {
         "name": "Visual Studio Code",
         "category": "Development",
         "win_cmd": ["code.cmd"],
+        "win_paths": [
+            r"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe",
+            r"C:\Program Files\Microsoft VS Code\Code.exe",
+        ],
         "linux_cmd": ["code"],
     },
     "spotify": {
         "name": "Spotify",
         "category": "Media",
         "win_cmd": ["spotify.exe"],
+        "win_paths": [
+            r"%APPDATA%\Spotify\Spotify.exe",
+        ],
         "linux_cmd": ["spotify"],
     },
     "vlc": {
@@ -210,13 +217,25 @@ class SystemController:
         if not IS_WINDOWS:
             return {"switched": False, "reason": "Window switching is only supported on Windows 10/11."}
         user32 = ctypes.windll.user32
+        kernel32 = ctypes.windll.kernel32
         hwnd = int(handle)
         if not user32.IsWindow(hwnd):
             raise ValueError("Invalid window handle.")
         SW_RESTORE = 9
         if user32.IsIconic(hwnd):
             user32.ShowWindow(hwnd, SW_RESTORE)
-        ok = bool(user32.SetForegroundWindow(hwnd))
+        fg_hwnd = user32.GetForegroundWindow()
+        fg_thread = user32.GetWindowThreadProcessId(fg_hwnd, None) if fg_hwnd else 0
+        cur_thread = kernel32.GetCurrentThreadId()
+        attached = False
+        try:
+            if fg_thread and fg_thread != cur_thread:
+                attached = bool(user32.AttachThreadInput(cur_thread, fg_thread, True))
+            user32.BringWindowToTop(hwnd)
+            ok = bool(user32.SetForegroundWindow(hwnd))
+        finally:
+            if attached:
+                user32.AttachThreadInput(cur_thread, fg_thread, False)
         return {"switched": ok, "handle": hwnd}
 
     def launch_approved_app(self, app_id: str) -> dict[str, Any]:
@@ -228,7 +247,8 @@ class SystemController:
         cmd: list[str] | None = None
 
         if IS_WINDOWS:
-            for candidate in meta.get("win_paths", []):
+            for raw_candidate in meta.get("win_paths", []):
+                candidate = os.path.expandvars(raw_candidate)
                 if os.path.exists(candidate):
                     cmd = [candidate]
                     break

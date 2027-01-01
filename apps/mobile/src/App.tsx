@@ -1,5 +1,4 @@
 import React from 'react';
-import { MotionConfig } from 'framer-motion';
 import { ControlXProvider, useControlX } from './contexts/ControlXContext';
 import { AppShell } from './components/AppShell';
 import { WelcomePage } from './pages/WelcomePage';
@@ -43,13 +42,11 @@ const ActiveScreen: React.FC = () => {
 
 export const App: React.FC = () => {
   return (
-    <MotionConfig reducedMotion="user">
-      <ControlXProvider>
-        <AppShell>
-          <ActiveScreen />
-        </AppShell>
-      </ControlXProvider>
-    </MotionConfig>
+    <ControlXProvider>
+      <AppShell>
+        <ActiveScreen />
+      </AppShell>
+    </ControlXProvider>
   );
 };
 

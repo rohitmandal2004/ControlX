@@ -1,8 +1,10 @@
 """FastAPI application factory for ControlX Agent."""
 from __future__ import annotations
 
+import asyncio
 import logging
 import socket
+import sys
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -14,6 +16,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import __version__
+from app.api.local_ui import local_ui_router
 from app.api.routes import router as api_router
 from app.controllers.input_controller import InputController
 from app.controllers.media_controller import MediaController
@@ -30,11 +33,19 @@ logger = logging.getLogger("controlx.server")
 
 
 def _resolve_mobile_dist() -> Path | None:
-    # Support both monorepo dev layout and PyInstaller bundled layout
-    candidates = [
-        Path(__file__).resolve().parents[1] / "mobile_dist",
-        Path(__file__).resolve().parents[2] / "mobile" / "dist",
-    ]
+    # Support PyInstaller 6 (_MEIPASS), frozen executable sibling, and monorepo dev layouts
+    candidates: list[Path] = []
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(Path(meipass) / "mobile_dist")
+    if getattr(sys, "frozen", False):
+        candidates.append(Path(sys.executable).resolve().parent / "mobile_dist")
+    candidates.extend(
+        [
+            Path(__file__).resolve().parents[1] / "mobile_dist",
+            Path(__file__).resolve().parents[2] / "mobile" / "dist",
+        ]
+    )
     for path in candidates:
         if (path / "index.html").is_file():
             return path
@@ -73,6 +84,7 @@ def create_app(settings: AgentSettings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.loop = asyncio.get_running_loop()
         await discovery.start()
         pin, ttl = security.get_active_pin()
         logger.info("ControlX Agent v%s ready on %s:%d | Pairing PIN: %s (TTL %ds)", __version__, cfg.host, cfg.port, pin, ttl)
@@ -110,6 +122,7 @@ def create_app(settings: AgentSettings | None = None) -> FastAPI:
     app.state.discovery = discovery
 
     app.include_router(api_router)
+    app.include_router(local_ui_router)
 
     @app.websocket("/ws")
     async def websocket_endpoint(websocket: WebSocket, token: str | None = Query(default=None)) -> None:

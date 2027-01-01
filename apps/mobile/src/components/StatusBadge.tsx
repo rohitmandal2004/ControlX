@@ -18,42 +18,33 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ state, latencyMs, netw
       : networkMode === 'wireguard'
         ? 'WireGuard'
         : networkMode === 'local'
-          ? 'Local Wi-Fi'
+          ? 'Wi-Fi'
           : networkMode === 'remote'
             ? 'Remote'
             : null;
 
   return (
-    <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#181F1C] px-3 py-1.5 text-xs font-medium">
+    <div className="inline-flex items-center gap-1.5 rounded-full bg-[#1C1C1E] border border-white/10 px-2.5 py-1 text-[11px] font-medium">
       <span
-        className={`h-2 w-2 rounded-full ${
-          isConnected
-            ? 'bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.8)]'
-            : isBusy
-              ? 'animate-pulse bg-amber-400'
-              : 'bg-zinc-500'
+        className={`h-1.5 w-1.5 rounded-full ${
+          isConnected ? 'bg-[#30D158]' : isBusy ? 'bg-[#FF9F0A]' : 'bg-white/30'
         }`}
       />
       {isConnected ? (
-        <Wifi className="h-3.5 w-3.5 text-emerald-400" />
+        <Wifi className="h-3 w-3 text-[#30D158]" />
       ) : isBusy ? (
-        <RefreshCw className="h-3.5 w-3.5 animate-spin text-amber-400" />
+        <RefreshCw className="h-3 w-3 animate-spin text-[#FF9F0A]" />
       ) : (
-        <WifiOff className="h-3.5 w-3.5 text-zinc-400" />
+        <WifiOff className="h-3 w-3 text-white/40" />
       )}
-      <span className={isConnected ? 'text-emerald-300' : isBusy ? 'text-amber-300' : 'text-zinc-400'}>
-        {isConnected ? 'Connected' : state === 'reconnecting' ? 'Reconnecting' : state === 'connecting' ? 'Connecting' : 'Offline'}
+      <span className={isConnected ? 'text-white' : isBusy ? 'text-[#FF9F0A]' : 'text-white/50'}>
+        {isConnected ? (modeLabel || 'Connected') : state === 'reconnecting' ? 'Reconnecting' : state === 'connecting' ? 'Connecting' : 'Offline'}
       </span>
-      {isConnected && modeLabel && (
-        <span className="inline-flex items-center gap-1 border-l border-white/10 pl-2 text-[#9BA8A2]">
-          {networkMode === 'tailscale' || networkMode === 'wireguard' ? (
-            <Shield className="h-3 w-3 text-emerald-400" />
-          ) : null}
-          {modeLabel}
-        </span>
+      {isConnected && (networkMode === 'tailscale' || networkMode === 'wireguard') && (
+        <Shield className="h-3 w-3 text-[#0A84FF]" />
       )}
       {isConnected && latencyMs !== null && (
-        <span className="font-mono-num border-l border-white/10 pl-2 text-[#9BA8A2]">{latencyMs}ms</span>
+        <span className="font-mono-num border-l border-white/12 pl-1.5 text-white/55">{latencyMs}ms</span>
       )}
     </div>
   );

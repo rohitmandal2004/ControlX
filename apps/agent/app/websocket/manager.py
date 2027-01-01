@@ -241,9 +241,10 @@ class WebSocketManager:
             logger.exception("Command %s failed", cmd.type)
             return make_error(cmd.request_id, "EXECUTION_ERROR", str(exc))
 
-    async def _dispatch(self, session: ActiveSession, cmd: CommandEnvelope) -> dict[str, Any]:
+    async def _dispatch(self, session: ActiveSession, cmd: CommandEnvelope) -> dict[str, Any] | None:
         p = cmd.payload
         t = cmd.type
+        no_ack = bool(p.get("no_ack", False))
 
         if t == "ping":
             return make_pong(cmd.request_id, int(p.get("client_time", cmd.timestamp)))
@@ -251,21 +252,22 @@ class WebSocketManager:
         # Mouse
         if t == "mouse.move":
             res = self.input_ctrl.move_relative(float(p.get("dx", 0)), float(p.get("dy", 0)))
-            return make_ack(cmd.request_id, res)
+            return None if no_ack else make_ack(cmd.request_id, res)
         if t == "mouse.click":
             res = self.input_ctrl.click(str(p.get("button", "left")), bool(p.get("double", False)))
             return make_ack(cmd.request_id, res)
         if t == "mouse.scroll":
             res = self.input_ctrl.scroll(float(p.get("dx", 0)), float(p.get("dy", 0)))
-            return make_ack(cmd.request_id, res)
+            return None if no_ack else make_ack(cmd.request_id, res)
         if t == "mouse.drag":
+            state = str(p.get("state", "move"))
             res = self.input_ctrl.drag(
-                str(p.get("state", "move")),
+                state,
                 float(p.get("dx", 0)),
                 float(p.get("dy", 0)),
                 str(p.get("button", "left")),
             )
-            return make_ack(cmd.request_id, res)
+            return None if (no_ack and state == "move") else make_ack(cmd.request_id, res)
         if t == "mouse.position":
             res = self.input_ctrl.set_absolute_position(int(p.get("x", 0)), int(p.get("y", 0)))
             return make_ack(cmd.request_id, res)
@@ -326,13 +328,15 @@ class WebSocketManager:
             return make_ack(cmd.request_id, self.presentation_ctrl.perform_action(str(p.get("action", ""))))
         if t == "presentation.laser":
             monitors = self.stream_mgr.get_monitors()
-            primary = monitors[0] if monitors else {"width": 1920, "height": 1080}
+            primary = monitors[0] if monitors else {"left": 0, "top": 0, "width": 1920, "height": 1080}
             res = self.presentation_ctrl.update_laser(
                 float(p.get("x", 0.5)),
                 float(p.get("y", 0.5)),
                 bool(p.get("active", False)),
                 screen_width=int(primary["width"]),
                 screen_height=int(primary["height"]),
+                screen_left=int(primary.get("left", 0)),
+                screen_top=int(primary.get("top", 0)),
             )
             return make_ack(cmd.request_id, res)
 

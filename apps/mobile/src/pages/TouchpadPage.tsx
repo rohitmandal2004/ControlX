@@ -1,15 +1,40 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { SlidersHorizontal, Hand, MousePointerClick } from 'lucide-react';
 import { useControlX } from '../contexts/ControlXContext';
 import { useHaptics } from '../hooks/useHaptics';
+import { IOSSwitch } from '../components/IOSControls';
 
 export const TouchpadPage: React.FC = () => {
   const { sendFast, sendCommand, touchpadPrefs, updateTouchpadPrefs } = useControlX();
   const haptic = useHaptics(touchpadPrefs.haptics);
 
   const [dragLocked, setDragLocked] = useState(false);
+  const dragLockedRef = useRef(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [gestureHint, setGestureHint] = useState('1-finger move · Tap click · 2-finger scroll/right-click');
+  const [gestureHint, setGestureHint] = useState('1-finger move · Tap click · 2-finger scroll');
+  const gestureHintRef = useRef(gestureHint);
+
+  // Direct DOM ref for touch indicator — ZERO React re-renders during finger movement!
+  const dotRef = useRef<HTMLDivElement | null>(null);
+
+  const setHintIfChanged = (next: string) => {
+    if (gestureHintRef.current !== next) {
+      gestureHintRef.current = next;
+      setGestureHint(next);
+    }
+  };
+
+  useEffect(() => {
+    dragLockedRef.current = dragLocked;
+  }, [dragLocked]);
+
+  useEffect(() => {
+    return () => {
+      if (dragLockedRef.current) {
+        sendCommand('mouse.drag', { state: 'end', button: 'left' }).catch(() => {});
+      }
+    };
+  }, [sendCommand]);
 
   const touchState = useRef<{
     activeCount: number;
@@ -23,7 +48,10 @@ export const TouchpadPage: React.FC = () => {
     lastMidY: number;
     accumDx: number;
     accumDy: number;
+    accumScrollX: number;
+    accumScrollY: number;
     rafId: number | null;
+    padRect: DOMRect | null;
   }>({
     activeCount: 0,
     maxCount: 0,
@@ -36,42 +64,66 @@ export const TouchpadPage: React.FC = () => {
     lastMidY: 0,
     accumDx: 0,
     accumDy: 0,
+    accumScrollX: 0,
+    accumScrollY: 0,
     rafId: null,
+    padRect: null,
   });
 
-  const flushMove = () => {
+  const flushFrame = () => {
     const st = touchState.current;
     st.rafId = null;
-    if (Math.abs(st.accumDx) < 0.25 && Math.abs(st.accumDy) < 0.25) return;
 
-    const dx = st.accumDx;
-    const dy = st.accumDy;
-    st.accumDx = 0;
-    st.accumDy = 0;
+    if (Math.abs(st.accumDx) >= 0.2 || Math.abs(st.accumDy) >= 0.2) {
+      const dx = st.accumDx;
+      const dy = st.accumDy;
+      st.accumDx = 0;
+      st.accumDy = 0;
+      if (dragLockedRef.current) {
+        sendFast('mouse.drag', { state: 'move', dx, dy });
+      } else {
+        sendFast('mouse.move', { dx, dy });
+      }
+    }
 
-    if (dragLocked) {
-      sendFast('mouse.drag', { state: 'move', dx, dy });
-    } else {
-      sendFast('mouse.move', { dx, dy });
+    if (Math.abs(st.accumScrollX) >= 0.2 || Math.abs(st.accumScrollY) >= 0.2) {
+      const sdx = st.accumScrollX;
+      const sdy = st.accumScrollY;
+      st.accumScrollX = 0;
+      st.accumScrollY = 0;
+      sendFast('mouse.scroll', { dx: sdx, dy: sdy });
     }
   };
 
-  const queueMove = (rawDx: number, rawDy: number) => {
-    const speed = Math.hypot(rawDx, rawDy);
-    const accelFactor = touchpadPrefs.acceleration ? 1 + Math.min(2.2, speed * 0.045) : 1;
-    const mult = touchpadPrefs.sensitivity * accelFactor;
-    touchState.current.accumDx += rawDx * mult;
-    touchState.current.accumDy += rawDy * mult;
-
+  const scheduleFlush = () => {
     if (touchState.current.rafId === null) {
-      touchState.current.rafId = requestAnimationFrame(flushMove);
+      touchState.current.rafId = requestAnimationFrame(flushFrame);
     }
+  };
+
+  const moveDotDirect = (clientX: number, clientY: number, visible: boolean) => {
+    const dot = dotRef.current;
+    const rect = touchState.current.padRect;
+    if (!dot) return;
+    if (!visible || !rect) {
+      dot.style.opacity = '0';
+      return;
+    }
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    dot.style.opacity = '1';
+    dot.style.transform = `translate3d(${x - 24}px, ${y - 24}px, 0)`;
   };
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     const st = touchState.current;
+    st.padRect = e.currentTarget.getBoundingClientRect();
     st.activeCount = e.touches.length;
     st.maxCount = Math.max(st.maxCount, e.touches.length);
+
+    if (e.touches.length >= 1) {
+      moveDotDirect(e.touches[0].clientX, e.touches[0].clientY, true);
+    }
     if (e.touches.length === 1) {
       st.startTime = Date.now();
       st.moved = false;
@@ -85,6 +137,9 @@ export const TouchpadPage: React.FC = () => {
 
   const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
     const st = touchState.current;
+    if (e.touches.length >= 1) {
+      moveDotDirect(e.touches[0].clientX, e.touches[0].clientY, true);
+    }
     if (e.touches.length === 1 && st.maxCount === 1) {
       const dx = e.touches[0].clientX - st.lastX;
       const dy = e.touches[0].clientY - st.lastY;
@@ -93,7 +148,12 @@ export const TouchpadPage: React.FC = () => {
       if (Math.hypot(dx, dy) > 1.5) {
         st.moved = true;
       }
-      queueMove(dx, dy);
+      const speed = Math.hypot(dx, dy);
+      const accelFactor = touchpadPrefs.acceleration ? 1 + Math.min(2.2, speed * 0.045) : 1;
+      const mult = touchpadPrefs.sensitivity * accelFactor;
+      st.accumDx += dx * mult;
+      st.accumDy += dy * mult;
+      scheduleFlush();
     } else if (e.touches.length === 2) {
       const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
       const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
@@ -101,32 +161,38 @@ export const TouchpadPage: React.FC = () => {
       const dy = midY - st.lastMidY;
       st.lastMidX = midX;
       st.lastMidY = midY;
-      if (Math.hypot(dx, dy) > 2) {
+      if (Math.hypot(dx, dy) > 1.5) {
         st.moved = true;
         const dir = touchpadPrefs.naturalScroll ? 1 : -1;
-        sendFast('mouse.scroll', { dx: dx * 0.6 * dir, dy: dy * 0.8 * dir });
-        setGestureHint('Two-finger scrolling');
+        st.accumScrollX += dx * 0.6 * dir;
+        st.accumScrollY += dy * 0.8 * dir;
+        scheduleFlush();
+        setHintIfChanged('Two-finger scrolling');
       }
     }
   };
 
   const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
     const st = touchState.current;
-    if (e.touches.length > 0) return;
+    if (e.touches.length > 0) {
+      moveDotDirect(e.touches[0].clientX, e.touches[0].clientY, true);
+      return;
+    }
+    moveDotDirect(0, 0, false);
 
     const elapsed = Date.now() - st.startTime;
     if (!st.moved && elapsed < 260) {
       if (st.maxCount === 2) {
         haptic([12, 30, 12]);
         sendCommand('mouse.click', { button: 'right', double: false }).catch(() => {});
-        setGestureHint('Right click');
+        setHintIfChanged('Right click');
       } else if (st.maxCount === 1) {
         const now = Date.now();
         const isDouble = now - st.lastTapTime < 280;
         st.lastTapTime = isDouble ? 0 : now;
         haptic(10);
         sendCommand('mouse.click', { button: 'left', double: isDouble }).catch(() => {});
-        setGestureHint(isDouble ? 'Double click' : 'Left click');
+        setHintIfChanged(isDouble ? 'Double click' : 'Left click');
       }
     }
     st.activeCount = 0;
@@ -139,23 +205,21 @@ export const TouchpadPage: React.FC = () => {
     setDragLocked(next);
     try {
       await sendCommand('mouse.drag', { state: next ? 'start' : 'end', button: 'left' });
-      setGestureHint(next ? 'Drag active — slide finger to move' : 'Drag released');
+      setHintIfChanged(next ? 'Drag locked — slide finger to move' : 'Drag released');
     } catch {
       setDragLocked(!next);
     }
   };
 
   return (
-    <div className="flex h-[calc(100vh-148px)] min-h-[460px] flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       {/* Top Toolbar */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex shrink-0 items-center justify-between gap-2">
         <button
           type="button"
           onClick={toggleDragLock}
-          className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-colors ${
-            dragLocked
-              ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
-              : 'border-white/10 bg-[#111614] text-[#9BA8A2]'
+          className={`ios-press inline-flex min-h-[38px] items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold ${
+            dragLocked ? 'bg-[#0A84FF] text-white' : 'bg-[#1C1C1E] text-white/80 border border-white/10'
           }`}
         >
           <Hand className="h-4 w-4" />
@@ -165,19 +229,25 @@ export const TouchpadPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowSettings((s) => !s)}
-          className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-white/10 bg-[#111614] px-3.5 text-xs font-medium text-[#9BA8A2] hover:text-[#F2F5F3]"
+          className={`ios-press inline-flex min-h-[38px] items-center gap-2 rounded-full border px-3.5 text-[13px] font-semibold ${
+            showSettings
+              ? 'border-[#0A84FF]/50 bg-[#0A84FF]/15 text-[#0A84FF]'
+              : 'border-white/10 bg-[#1C1C1E] text-white/80'
+          }`}
         >
-          <SlidersHorizontal className="h-4 w-4" />
-          <span>Sensitivity {touchpadPrefs.sensitivity.toFixed(1)}x</span>
+          <SlidersHorizontal className="h-4 w-4 text-[#0A84FF]" />
+          <span className="font-mono-num">{touchpadPrefs.sensitivity.toFixed(1)}x</span>
         </button>
       </div>
 
       {showSettings && (
-        <div className="surface-panel space-y-3 p-4 text-xs">
+        <div className="ios-card shrink-0 space-y-3 p-4 text-[13px]">
           <div>
-            <div className="mb-1.5 flex justify-between text-[#9BA8A2]">
-              <span>Pointer Sensitivity</span>
-              <span className="font-mono-num text-emerald-400">{touchpadPrefs.sensitivity.toFixed(1)}x</span>
+            <div className="mb-2 flex justify-between text-white/75">
+              <span className="font-medium">Tracking Speed</span>
+              <span className="font-mono-num font-semibold text-[#0A84FF]">
+                {touchpadPrefs.sensitivity.toFixed(1)}x
+              </span>
             </div>
             <input
               type="range"
@@ -186,58 +256,80 @@ export const TouchpadPage: React.FC = () => {
               step="0.1"
               value={touchpadPrefs.sensitivity}
               onChange={(e) => updateTouchpadPrefs({ sensitivity: parseFloat(e.target.value) })}
-              className="cx-slider w-full"
+              className="ios-slider w-full"
             />
           </div>
-          <div className="flex items-center justify-between gap-3">
-            <label className="flex items-center gap-2 text-[#9BA8A2]">
-              <input
-                type="checkbox"
+          <div className="divide-y divide-white/[0.08]">
+            <div className="flex items-center justify-between py-2">
+              <span className="text-white/90">Pointer Acceleration</span>
+              <IOSSwitch
                 checked={touchpadPrefs.acceleration}
-                onChange={(e) => updateTouchpadPrefs({ acceleration: e.target.checked })}
-                className="h-4 w-4 accent-emerald-500"
+                onChange={(v) => updateTouchpadPrefs({ acceleration: v })}
+                ariaLabel="Pointer Acceleration"
               />
-              <span>Pointer Acceleration</span>
-            </label>
-            <label className="flex items-center gap-2 text-[#9BA8A2]">
-              <input
-                type="checkbox"
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <span className="text-white/90">Natural Scrolling</span>
+              <IOSSwitch
+                checked={touchpadPrefs.naturalScroll}
+                onChange={(v) => updateTouchpadPrefs({ naturalScroll: v })}
+                ariaLabel="Natural Scrolling"
+              />
+            </div>
+            <div className="flex items-center justify-between pt-2">
+              <span className="text-white/90">Haptic Feedback</span>
+              <IOSSwitch
                 checked={touchpadPrefs.haptics}
-                onChange={(e) => updateTouchpadPrefs({ haptics: e.target.checked })}
-                className="h-4 w-4 accent-emerald-500"
+                onChange={(v) => updateTouchpadPrefs({ haptics: v })}
+                ariaLabel="Haptic Feedback"
               />
-              <span>Haptics</span>
-            </label>
+            </div>
           </div>
         </div>
       )}
 
-      {/* Main Multi-Touch Pad Surface */}
+      {/* Zero-Rerender Touchpad Surface */}
       <div
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        className={`surface-panel relative flex flex-1 touch-none flex-col items-center justify-center overflow-hidden select-none ${
-          dragLocked ? 'border-emerald-500/50' : ''
+        onTouchCancel={handleTouchEnd}
+        className={`ios-trackpad relative flex min-h-0 flex-1 touch-none flex-col items-center justify-center overflow-hidden select-none ${
+          dragLocked ? 'border-[#0A84FF]/60' : ''
         }`}
       >
-        <div className="pointer-events-none flex flex-col items-center gap-2 text-center opacity-50">
-          <MousePointerClick className="h-6 w-6 text-emerald-400" />
-          <span className="text-xs text-[#9BA8A2]">{gestureHint}</span>
+        <div
+          ref={dotRef}
+          style={{ opacity: 0, willChange: 'transform, opacity' }}
+          className="pointer-events-none absolute top-0 left-0 h-12 w-12 rounded-full border border-[#0A84FF]/60 bg-[#0A84FF]/20 transition-opacity duration-100"
+        />
+        <div className="pointer-events-none flex flex-col items-center gap-2 text-center">
+          <MousePointerClick className="h-5 w-5 text-white/30" />
+          <span className="text-[12px] font-medium text-white/40">{gestureHint}</span>
         </div>
       </div>
 
-      {/* Physical-Style Mouse Click Buttons */}
-      <div className="grid grid-cols-2 gap-3">
+      {/* Physical-Style Mouse Paddles */}
+      <div className="grid shrink-0 grid-cols-5 gap-2">
         <button
           type="button"
           onClick={() => {
             haptic(12);
             sendCommand('mouse.click', { button: 'left', double: false }).catch(() => {});
           }}
-          className="surface-panel flex min-h-[58px] items-center justify-center text-sm font-semibold text-[#F2F5F3] active:bg-[#1F2824]"
+          className="ios-card ios-press col-span-2 flex min-h-[54px] items-center justify-center rounded-[16px] text-[14px] font-semibold text-white"
         >
           Left Click
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            haptic(10);
+            sendCommand('mouse.click', { button: 'middle', double: false }).catch(() => {});
+          }}
+          className="ios-card ios-press flex min-h-[54px] items-center justify-center rounded-[16px] text-[12px] font-semibold text-white/65"
+        >
+          Mid
         </button>
         <button
           type="button"
@@ -245,7 +337,7 @@ export const TouchpadPage: React.FC = () => {
             haptic([10, 25, 10]);
             sendCommand('mouse.click', { button: 'right', double: false }).catch(() => {});
           }}
-          className="surface-panel flex min-h-[58px] items-center justify-center text-sm font-semibold text-[#F2F5F3] active:bg-[#1F2824]"
+          className="ios-card ios-press col-span-2 flex min-h-[54px] items-center justify-center rounded-[16px] text-[14px] font-semibold text-white"
         >
           Right Click
         </button>

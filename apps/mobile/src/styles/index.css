@@ -1,20 +1,26 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #0A0D0C;
-  --bg-surface: #111614;
-  --bg-elevated: #181F1C;
-  --bg-interactive: #1F2824;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.14);
-  --text-primary: #F2F5F3;
-  --text-secondary: #9BA8A2;
-  --text-muted: #64726C;
-  --accent: #10B981;
-  --accent-hover: #34D399;
-  --accent-pressed: #059669;
-  --danger: #EF4444;
-  --warning: #F59E0B;
+  /* Authentic Apple iOS Dark Mode Palette — Crisp, Zero Slop */
+  --ios-bg: #000000;
+  --ios-card: #1C1C1E;
+  --ios-elevated: #2C2C2E;
+  --ios-fill: #3A3A3C;
+  --ios-separator: rgba(84, 84, 88, 0.45);
+  --ios-hairline: rgba(255, 255, 255, 0.08);
+
+  /* iOS Labels */
+  --ios-label: #FFFFFF;
+  --ios-label-secondary: rgba(235, 235, 245, 0.6);
+  --ios-label-tertiary: rgba(235, 235, 245, 0.36);
+
+  /* Semantic System Colors */
+  --ios-blue: #0A84FF;
+  --ios-green: #30D158;
+  --ios-orange: #FF9F0A;
+  --ios-red: #FF453A;
+
+  --ease-ios: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 * {
@@ -25,63 +31,182 @@ html,
 body,
 #root {
   height: 100%;
-  background-color: var(--bg-canvas);
-  color: var(--text-primary);
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  min-height: 100dvh;
+  background-color: var(--ios-bg);
+  color: var(--ios-label);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
   overscroll-behavior: none;
 }
 
+.ios-canvas {
+  background-color: #000000;
+}
+
 .font-mono-num {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums;
 }
 
-.surface-panel {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 1.25rem;
-  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.65);
+.ios-title-lg {
+  font-weight: 700;
+  letter-spacing: -0.028em;
+  line-height: 1.12;
 }
 
-.surface-elevated {
-  background-color: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
-  border-radius: 1rem;
+.ios-title-md {
+  font-weight: 600;
+  letter-spacing: -0.018em;
+  line-height: 1.2;
 }
 
-.glass-dock {
-  background-color: rgba(17, 22, 20, 0.84);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-top: 1px solid var(--border-subtle);
+.ios-section-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ios-label-secondary);
 }
 
+/* Solid native iOS grouped card — zero nested backdrop-filter GPU stutter */
+.ios-card {
+  background-color: var(--ios-card);
+  border: 1px solid var(--ios-hairline);
+  border-radius: 20px;
+}
+
+.ios-subtle {
+  background-color: var(--ios-elevated);
+  border-radius: 14px;
+}
+
+/* Translucent chrome ONLY where content scrolls underneath (Apple Design §12) */
+.ios-bar-top {
+  background: rgba(18, 18, 20, 0.84);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border-bottom: 0.5px solid var(--ios-separator);
+}
+
+.ios-tab-bar {
+  background: rgba(22, 22, 24, 0.88);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border-top: 0.5px solid var(--ios-separator);
+}
+
+/* Instant GPU-only press feedback */
+.ios-press {
+  transition: transform 110ms var(--ease-ios), opacity 110ms ease, background-color 120ms ease;
+}
+
+.ios-press:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ios-hover:hover {
+    background-color: #252528;
+  }
+}
+
+/* Matte anodized Magic Trackpad surface — zero GPU-heavy layered filters */
+.ios-trackpad {
+  background-color: #161618;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 24px;
+}
+
+/* Native iOS Toggle Switch (pure GPU transform, zero layout thrashing) */
+.ios-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 51px;
+  height: 31px;
+  padding: 2px;
+  border-radius: 9999px;
+  background-color: rgba(120, 120, 128, 0.36);
+  transition: background-color 180ms ease;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.ios-switch[aria-checked="true"] {
+  background-color: var(--ios-green);
+}
+
+.ios-switch-thumb {
+  width: 27px;
+  height: 27px;
+  border-radius: 9999px;
+  background-color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.32);
+  transform: translate3d(0, 0, 0);
+  transition: transform 200ms var(--ease-ios);
+  will-change: transform;
+}
+
+.ios-switch[aria-checked="true"] .ios-switch-thumb {
+  transform: translate3d(20px, 0, 0);
+}
+
+/* Safe areas */
 .safe-pb {
-  padding-bottom: max(env(safe-area-inset-bottom, 0px), 12px);
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 10px);
 }
 
 .safe-pt {
-  padding-top: max(env(safe-area-inset-top, 0px), 12px);
+  padding-top: max(env(safe-area-inset-top, 0px), 10px);
 }
 
-/* Custom sleek range slider */
-input[type="range"].cx-slider {
+/* Crisp iOS range slider */
+input[type="range"].ios-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 6px;
+  height: 4px;
   border-radius: 9999px;
-  background: var(--bg-interactive);
+  background: rgba(120, 120, 128, 0.38);
   outline: none;
 }
 
-input[type="range"].cx-slider::-webkit-slider-thumb {
+input[type="range"].ios-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
   border-radius: 9999px;
-  background: var(--accent);
-  border: 3px solid #0A0D0C;
-  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.45);
+  background: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
   cursor: pointer;
+}
+
+/* iOS Control Center wide capsule slider */
+.ios-cc-slider {
+  position: relative;
+  height: 48px;
+  border-radius: 14px;
+  background: #2C2C2E;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .ios-bar-top,
+  .ios-tab-bar {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: #1C1C1E !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ios-press:active,
+  .ios-switch-thumb {
+    transition: none;
+    transform: none;
+  }
 }

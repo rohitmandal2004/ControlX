@@ -1,9 +1,11 @@
 """Windows system tray integration for silent background operation without a terminal."""
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import threading
+import webbrowser
 from typing import Any, Callable
 
 from PIL import Image, ImageDraw
@@ -15,11 +17,17 @@ logger = logging.getLogger("controlx.tray")
 
 
 def _create_tray_icon_image() -> Image.Image:
-    img = Image.new("RGBA", (64, 64), (10, 13, 12, 255))
+    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
-    draw.rounded_rectangle([4, 4, 60, 60], radius=14, fill=(17, 22, 20, 255), outline=(16, 185, 129, 255), width=3)
-    draw.ellipse([22, 22, 42, 42], fill=(16, 185, 129, 255))
+    draw.rounded_rectangle([4, 4, 60, 60], radius=16, fill=(10, 132, 255, 255), outline=(100, 210, 255, 255), width=2)
+    draw.ellipse([22, 22, 42, 42], fill=(255, 255, 255, 255))
     return img
+
+
+def get_local_pair_url(app: Any) -> str:
+    cfg = app.state.settings
+    scheme = "https" if (cfg.tls_cert_path and cfg.tls_key_path) else "http"
+    return f"{scheme}://127.0.0.1:{cfg.port}/local/pair"
 
 
 def run_tray(app: Any, shutdown_callback: Callable[[], None]) -> None:
@@ -47,6 +55,12 @@ def run_tray(app: Any, shutdown_callback: Callable[[], None]) -> None:
         count = app.state.ws_manager.active_session_count()
         return f"Status: {'Connected (' + str(count) + ')' if count else 'Waiting for device'}"
 
+    def on_open_pairing(_icon: Any, _item: Any) -> None:
+        try:
+            webbrowser.open(get_local_pair_url(app))
+        except Exception as exc:
+            logger.warning("Could not open local pairing hub: %s", exc)
+
     def on_rotate_pin(icon: Any, _item: Any) -> None:
         pin, _ = app.state.security.rotate_pin()
         try:
@@ -65,15 +79,17 @@ def run_tray(app: Any, shutdown_callback: Callable[[], None]) -> None:
             os.startfile(str(log_dir))  # type: ignore[attr-defined]
 
     def on_emergency_disconnect(icon: Any, _item: Any) -> None:
-        import asyncio
+        loop = getattr(app.state, "loop", None)
+        if loop and loop.is_running():
+            asyncio.run_coroutine_threadsafe(app.state.ws_manager.emergency_disconnect_all(), loop)
+        else:
+            def _trigger() -> None:
+                try:
+                    asyncio.run(app.state.ws_manager.emergency_disconnect_all())
+                except Exception:
+                    pass
 
-        def _trigger() -> None:
-            try:
-                asyncio.run(app.state.ws_manager.emergency_disconnect_all())
-            except Exception:
-                pass
-
-        threading.Thread(target=_trigger, daemon=True).start()
+            threading.Thread(target=_trigger, daemon=True).start()
         try:
             icon.notify("All remote sessions disconnected.", "ControlX Emergency Stop")
         except Exception:
@@ -84,6 +100,8 @@ def run_tray(app: Any, shutdown_callback: Callable[[], None]) -> None:
         shutdown_callback()
 
     menu = pystray.Menu(
+        pystray.MenuItem("Pair Smartphone (Show QR Code)", on_open_pairing, default=True),
+        pystray.Menu.SEPARATOR,
         pystray.MenuItem(get_status_label, None, enabled=False),
         pystray.MenuItem(get_addr_label, None, enabled=False),
         pystray.MenuItem(get_pin_label, None, enabled=False),

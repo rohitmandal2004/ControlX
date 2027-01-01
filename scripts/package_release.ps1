@@ -25,6 +25,19 @@ Copy-Item -Force (Join-Path $Root "scripts\setup_tailscale_tls.ps1") $StagingDir
 Copy-Item -Force (Join-Path $Root "apps\agent\controlx.env.example") $StagingDir
 Copy-Item -Force (Join-Path $Root "docs\DEPLOYMENT.md") $StagingDir
 
+$ReleaseStartBat = @"
+@echo off
+start "" "%~dp0ControlXAgent\ControlXAgent.exe" --tray --open-pair
+"@
+Set-Content -Path (Join-Path $StagingDir "Start-ControlX.bat") -Value $ReleaseStartBat -Encoding ASCII
+
+$ReleaseFirewallBat = @"
+@echo off
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process powershell -Verb RunAs -Wait -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File \"%~dp0configure_firewall.ps1\" -SwitchWifiToPrivate'"
+pause
+"@
+Set-Content -Path (Join-Path $StagingDir "Setup-Firewall-Admin.bat") -Value $ReleaseFirewallBat -Encoding ASCII
+
 $QuickStart = @"
 ControlX Windows Agent v$Version
 ================================

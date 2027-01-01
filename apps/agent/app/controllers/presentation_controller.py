@@ -45,6 +45,8 @@ class PresentationController:
         active: bool,
         screen_width: int = 1920,
         screen_height: int = 1080,
+        screen_left: int = 0,
+        screen_top: int = 0,
     ) -> dict[str, Any]:
         nx = max(0.0, min(1.0, float(x)))
         ny = max(0.0, min(1.0, float(y)))
@@ -53,8 +55,8 @@ class PresentationController:
         self.laser_active = bool(active)
 
         if self.laser_active:
-            px = int(round(nx * max(1, screen_width - 1)))
-            py = int(round(ny * max(1, screen_height - 1)))
+            px = int(round(screen_left + nx * max(1, screen_width - 1)))
+            py = int(round(screen_top + ny * max(1, screen_height - 1)))
             self.input_ctrl.set_absolute_position(px, py)
 
         return {"active": self.laser_active, "x": nx, "y": ny}

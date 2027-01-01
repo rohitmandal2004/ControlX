@@ -18,6 +18,7 @@ import {
   revokePairedDevice,
   triggerEmergencyDisconnect,
 } from '../services/controlxClient';
+import { IOSSwitch } from '../components/IOSControls';
 
 export const SettingsPage: React.FC = () => {
   const {
@@ -82,137 +83,146 @@ export const SettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {statusMsg && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-200">
+        <div className="rounded-[14px] border border-[#0A84FF]/30 bg-[#0A84FF]/14 px-4 py-3 text-[13px] text-sky-100">
           {statusMsg}
         </div>
       )}
 
-      {/* Network Diagnostics */}
-      <section className="surface-panel space-y-3 p-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#9BA8A2] uppercase">
-            <Wifi className="h-4 w-4 text-emerald-400" />
-            <span>Network Diagnostics</span>
+      {/* Network */}
+      <section>
+        <div className="mb-2 flex items-center justify-between px-1.5">
+          <div className="flex items-center gap-2">
+            <Wifi className="h-3.5 w-3.5 text-[#0A84FF]" />
+            <h2 className="ios-section-label">Network</h2>
           </div>
-          <button type="button" onClick={refreshAll} className="text-emerald-400" aria-label="Refresh">
+          <button type="button" onClick={refreshAll} className="ios-press text-[#0A84FF]" aria-label="Refresh">
             <RefreshCw className="h-4 w-4" />
           </button>
         </div>
 
-        {diagnostics ? (
-          <div className="font-mono-num space-y-1.5 text-xs text-[#9BA8A2]">
-            <div className="flex justify-between">
-              <span>Active Mode</span>
-              <span className="text-emerald-400 uppercase">{diagnostics.client_network_mode}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>LAN Address</span>
-              <span className="text-[#F2F5F3]">{diagnostics.interfaces.primary_lan_ip || 'None'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Tailscale Mesh</span>
-              <span className="text-[#F2F5F3]">{diagnostics.interfaces.primary_tailscale_ip || 'Not detected'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>WireGuard VPN</span>
-              <span className="text-[#F2F5F3]">{diagnostics.interfaces.primary_wireguard_ip || 'Not detected'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>WebRTC Screen</span>
-              <span className="text-[#F2F5F3]">{diagnostics.webrtc_available ? 'Ready' : 'Unavailable'}</span>
-            </div>
-          </div>
-        ) : (
-          <p className="text-xs text-[#64726C]">Connect to your laptop to inspect live network interfaces.</p>
-        )}
+        <div className="ios-card divide-y divide-white/[0.08] overflow-hidden text-[13px]">
+          {diagnostics ? (
+            <>
+              <div className="flex items-center justify-between px-4 py-3">
+                <span className="text-white/70">Active Mode</span>
+                <span className="font-mono-num font-semibold text-[#30D158] uppercase">
+                  {diagnostics.client_network_mode}
+                </span>
+              </div>
+              <div className="flex items-center justify-between px-4 py-3">
+                <span className="text-white/70">LAN Address</span>
+                <span className="font-mono-num text-white">{diagnostics.interfaces.primary_lan_ip || 'None'}</span>
+              </div>
+              <div className="flex items-center justify-between px-4 py-3">
+                <span className="text-white/70">Tailscale Mesh</span>
+                <span className="font-mono-num text-white/70">
+                  {diagnostics.interfaces.primary_tailscale_ip || 'Not detected'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between px-4 py-3">
+                <span className="text-white/70">WebRTC Screen</span>
+                <span className="font-semibold text-white">{diagnostics.webrtc_available ? 'Ready' : 'Unavailable'}</span>
+              </div>
+            </>
+          ) : (
+            <p className="px-4 py-4 text-xs text-white/45">Connect to your laptop to inspect live network interfaces.</p>
+          )}
+        </div>
       </section>
 
-      {/* Touchpad Preferences */}
-      <section className="surface-panel space-y-3 p-4">
-        <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#9BA8A2] uppercase">
-          <Sliders className="h-4 w-4 text-emerald-400" />
-          <span>Input Preferences</span>
+      {/* Trackpad & Haptics */}
+      <section>
+        <div className="mb-2 flex items-center gap-2 px-1.5">
+          <Sliders className="h-3.5 w-3.5 text-[#0A84FF]" />
+          <h2 className="ios-section-label">Trackpad &amp; Haptics</h2>
         </div>
 
-        <div>
-          <div className="mb-1 flex justify-between text-xs text-[#9BA8A2]">
-            <span>Touchpad Sensitivity</span>
-            <span className="font-mono-num text-emerald-400">{touchpadPrefs.sensitivity.toFixed(1)}x</span>
+        <div className="ios-card divide-y divide-white/[0.08] overflow-hidden">
+          <div className="px-4 py-3.5">
+            <div className="mb-2 flex justify-between text-[13px]">
+              <span className="text-white/85">Tracking Speed</span>
+              <span className="font-mono-num font-semibold text-[#0A84FF]">
+                {touchpadPrefs.sensitivity.toFixed(1)}x
+              </span>
+            </div>
+            <input
+              type="range"
+              min="0.5"
+              max="3.5"
+              step="0.1"
+              value={touchpadPrefs.sensitivity}
+              onChange={(e) => updateTouchpadPrefs({ sensitivity: parseFloat(e.target.value) })}
+              className="ios-slider w-full"
+            />
           </div>
-          <input
-            type="range"
-            min="0.5"
-            max="3.5"
-            step="0.1"
-            value={touchpadPrefs.sensitivity}
-            onChange={(e) => updateTouchpadPrefs({ sensitivity: parseFloat(e.target.value) })}
-            className="cx-slider w-full"
-          />
-        </div>
 
-        <div className="grid grid-cols-2 gap-2 text-xs text-[#9BA8A2]">
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
+          <div className="flex items-center justify-between px-4 py-3 text-[14px]">
+            <span className="text-white">Pointer Acceleration</span>
+            <IOSSwitch
               checked={touchpadPrefs.acceleration}
-              onChange={(e) => updateTouchpadPrefs({ acceleration: e.target.checked })}
-              className="h-4 w-4 accent-emerald-500"
+              onChange={(v) => updateTouchpadPrefs({ acceleration: v })}
+              ariaLabel="Pointer Acceleration"
             />
-            <span>Pointer Acceleration</span>
-          </label>
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
+          </div>
+
+          <div className="flex items-center justify-between px-4 py-3 text-[14px]">
+            <span className="text-white">Natural Scrolling</span>
+            <IOSSwitch
+              checked={touchpadPrefs.naturalScroll}
+              onChange={(v) => updateTouchpadPrefs({ naturalScroll: v })}
+              ariaLabel="Natural Scrolling"
+            />
+          </div>
+
+          <div className="flex items-center justify-between px-4 py-3 text-[14px]">
+            <span className="text-white">Haptic Feedback</span>
+            <IOSSwitch
               checked={touchpadPrefs.haptics}
-              onChange={(e) => updateTouchpadPrefs({ haptics: e.target.checked })}
-              className="h-4 w-4 accent-emerald-500"
+              onChange={(v) => updateTouchpadPrefs({ haptics: v })}
+              ariaLabel="Haptic Feedback"
             />
-            <span>Haptic Feedback</span>
-          </label>
+          </div>
         </div>
       </section>
 
       {/* Paired Devices */}
-      <section className="surface-panel space-y-3 p-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#9BA8A2] uppercase">
-            <Smartphone className="h-4 w-4 text-emerald-400" />
-            <span>Paired Devices ({devices.length})</span>
+      <section>
+        <div className="mb-2 flex items-center justify-between px-1.5">
+          <div className="flex items-center gap-2">
+            <Smartphone className="h-3.5 w-3.5 text-[#30D158]" />
+            <h2 className="ios-section-label">Paired Devices ({devices.length})</h2>
           </div>
           <button
             type="button"
             onClick={() => setScreen('pair')}
-            className="text-xs font-semibold text-emerald-400"
+            className="ios-press text-[12px] font-semibold text-[#0A84FF]"
           >
             Pair New
           </button>
         </div>
 
-        <div className="space-y-2">
+        <div className="ios-card divide-y divide-white/[0.08] overflow-hidden">
           {devices.map((dev) => (
-            <div
-              key={dev.token_id}
-              className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-[#181F1C] p-3"
-            >
+            <div key={dev.token_id} className="flex items-center justify-between px-4 py-3">
               <div className="min-w-0">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#F2F5F3]">
+                <div className="flex items-center gap-2 text-[14px] font-semibold text-white">
                   <span className="truncate">{dev.device_name}</span>
                   {dev.token_id === connectionConfig?.tokenId && (
-                    <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-300">
+                    <span className="rounded-full bg-[#30D158]/18 px-2 py-0.5 text-[10px] font-semibold text-[#30D158]">
                       This phone
                     </span>
                   )}
                 </div>
-                <div className="font-mono-num mt-0.5 text-[11px] text-[#9BA8A2]">
+                <div className="font-mono-num mt-0.5 text-[11px] text-white/45">
                   IP: {dev.last_ip || 'unknown'}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => handleRevoke(dev.token_id)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20"
+                className="ios-press flex h-9 w-9 items-center justify-center rounded-full bg-[#FF453A]/15 text-[#FF453A]"
                 aria-label={`Revoke ${dev.device_name}`}
               >
                 <Trash2 className="h-4 w-4" />
@@ -222,25 +232,22 @@ export const SettingsPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Connection History */}
-      <section className="surface-panel space-y-3 p-4">
-        <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#9BA8A2] uppercase">
-          <History className="h-4 w-4 text-emerald-400" />
-          <span>Connection History</span>
+      {/* Recent Activity */}
+      <section>
+        <div className="mb-2 flex items-center gap-2 px-1.5">
+          <History className="h-3.5 w-3.5 text-[#FF9F0A]" />
+          <h2 className="ios-section-label">Recent Activity</h2>
         </div>
-        <div className="space-y-2">
-          {history.slice(0, 8).map((entry) => (
-            <div
-              key={entry.session_id}
-              className="flex items-center justify-between rounded-lg bg-[#181F1C]/60 px-3 py-2 text-xs"
-            >
+        <div className="ios-card divide-y divide-white/[0.08] overflow-hidden">
+          {history.slice(0, 6).map((entry) => (
+            <div key={entry.session_id} className="flex items-center justify-between px-4 py-2.5 text-xs">
               <div>
-                <div className="font-medium text-[#F2F5F3]">{entry.device_name}</div>
-                <div className="font-mono-num text-[10px] text-[#9BA8A2]">
+                <div className="font-semibold text-white">{entry.device_name}</div>
+                <div className="font-mono-num text-[11px] text-white/45">
                   {entry.client_ip} · {entry.network_mode}
                 </div>
               </div>
-              <span className="font-mono-num text-[10px] text-[#64726C]">
+              <span className="font-mono-num text-[11px] text-white/40">
                 {new Date(entry.connected_at).toLocaleTimeString()}
               </span>
             </div>
@@ -249,8 +256,8 @@ export const SettingsPage: React.FC = () => {
       </section>
 
       {/* Emergency Disconnect */}
-      <section className="rounded-2xl border border-red-500/30 bg-red-500/[0.06] p-4 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-red-300 uppercase">
+      <section className="rounded-[20px] border border-[#FF453A]/25 bg-[#1C1C1E] p-4 space-y-3">
+        <div className="flex items-center gap-2 text-[12px] font-semibold tracking-wider text-[#FF453A] uppercase">
           <ShieldAlert className="h-4 w-4" />
           <span>Emergency Controls</span>
         </div>
@@ -258,16 +265,16 @@ export const SettingsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => handleEmergencyDisconnect(false)}
-            className="min-h-[44px] rounded-xl border border-red-500/40 bg-red-500/15 px-3 text-xs font-semibold text-red-200"
+            className="ios-press min-h-[42px] rounded-[12px] bg-[#FF453A]/18 px-3 text-[13px] font-semibold text-[#FF453A]"
           >
             Disconnect All
           </button>
           <button
             type="button"
             onClick={() => handleEmergencyDisconnect(true)}
-            className="min-h-[44px] rounded-xl bg-red-600 px-3 text-xs font-semibold text-white"
+            className="ios-press min-h-[42px] rounded-[12px] bg-[#FF453A] px-3 text-[13px] font-semibold text-white"
           >
-            Revoke All Devices
+            Revoke All
           </button>
         </div>
       </section>

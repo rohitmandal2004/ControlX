@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Play,
   SkipBack,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useControlX } from '../contexts/ControlXContext';
 import { useHaptics } from '../hooks/useHaptics';
+import { IOSControlSlider } from '../components/IOSControls';
 
 interface MediaState {
   volume: number | null;
@@ -33,6 +34,10 @@ export const MediaPage: React.FC = () => {
   const [brightness, setBrightness] = useState(75);
   const [note, setNote] = useState<string | null>(null);
 
+  // Throttle timers so dragging sliders smoothly never clogs Windows COM/WMI queue
+  const lastVolSentAt = useRef(0);
+  const lastBrightSentAt = useRef(0);
+
   useEffect(() => {
     if (connectionState !== 'connected') return;
     sendCommand<MediaState>('media.state', {})
@@ -52,107 +57,121 @@ export const MediaPage: React.FC = () => {
     }
   };
 
-  const handleVolumeChange = async (val: number) => {
-    setVolume(val);
+  const commitVolume = async (val: number) => {
+    lastVolSentAt.current = Date.now();
     const res = await sendCommand<{ note?: string }>('media.volume', { level: val }).catch(() => null);
     if (res?.note) setNote(res.note);
   };
 
-  const handleBrightnessChange = async (val: number) => {
-    setBrightness(val);
+  const handleVolumeChange = (val: number) => {
+    setVolume(val);
+    if (val > 0 && muted) setMuted(false);
+    const now = Date.now();
+    if (now - lastVolSentAt.current >= 70) {
+      commitVolume(val);
+    }
+  };
+
+  const commitBrightness = async (val: number) => {
+    lastBrightSentAt.current = Date.now();
     const res = await sendCommand<{ note?: string }>('media.brightness', { level: val }).catch(() => null);
     if (res?.note) setNote(res.note);
   };
 
+  const handleBrightnessChange = (val: number) => {
+    setBrightness(val);
+    const now = Date.now();
+    if (now - lastBrightSentAt.current >= 130) {
+      commitBrightness(val);
+    }
+  };
+
   return (
     <div className="space-y-4">
-      {/* Playback Transport */}
-      <section className="surface-panel p-5">
-        <h2 className="mb-4 text-xs font-semibold tracking-wider text-[#9BA8A2] uppercase">Media Transport</h2>
-        <div className="flex items-center justify-center gap-4">
+      {/* Now Playing Transport */}
+      <section className="ios-card p-5">
+        <div className="mb-5 flex items-center justify-between">
+          <h2 className="ios-section-label">Now Playing</h2>
+          <span className="text-[11px] font-medium text-white/45">Media Keys</span>
+        </div>
+
+        <div className="flex items-center justify-center gap-6">
           <button
             type="button"
             onClick={() => act('previous')}
-            className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-[#181F1C] text-[#F2F5F3] active:bg-[#26322D]"
+            className="ios-press flex h-14 w-14 items-center justify-center rounded-full bg-[#2C2C2E] text-white"
             aria-label="Previous track"
           >
-            <SkipBack className="h-6 w-6" />
+            <SkipBack className="h-6 w-6 fill-current" />
           </button>
 
           <button
             type="button"
             onClick={() => act('play_pause')}
-            className="flex h-20 w-20 items-center justify-center rounded-3xl bg-emerald-500 text-[#06120D] shadow-[0_8px_24px_rgba(16,185,129,0.28)] active:bg-emerald-600"
+            className="ios-press flex h-18 w-18 items-center justify-center rounded-full bg-white text-black"
             aria-label="Play or pause"
           >
-            <Play className="h-8 w-8 fill-current" />
+            <Play className="ml-0.5 h-8 w-8 fill-current" />
           </button>
 
           <button
             type="button"
             onClick={() => act('next')}
-            className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-[#181F1C] text-[#F2F5F3] active:bg-[#26322D]"
+            className="ios-press flex h-14 w-14 items-center justify-center rounded-full bg-[#2C2C2E] text-white"
             aria-label="Next track"
           >
-            <SkipForward className="h-6 w-6" />
+            <SkipForward className="h-6 w-6 fill-current" />
           </button>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-3">
+        <div className="mt-6 grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={() => act('stop')}
-            className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#181F1C] text-xs font-semibold text-[#F2F5F3] active:bg-[#26322D]"
+            className="ios-press flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] bg-[#2C2C2E] text-[13px] font-semibold text-white"
           >
-            <Square className="h-4 w-4 text-[#9BA8A2]" />
+            <Square className="h-4 w-4 text-white/70" />
             <span>Stop</span>
           </button>
           <button
             type="button"
             onClick={() => act('fullscreen')}
-            className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#181F1C] text-xs font-semibold text-[#F2F5F3] active:bg-[#26322D]"
+            className="ios-press flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] bg-[#2C2C2E] text-[13px] font-semibold text-white"
           >
-            <Maximize2 className="h-4 w-4 text-emerald-400" />
-            <span>Fullscreen (F11)</span>
+            <Maximize2 className="h-4 w-4 text-[#0A84FF]" />
+            <span>Fullscreen</span>
           </button>
         </div>
       </section>
 
-      {/* Master Volume */}
-      <section className="surface-panel space-y-4 p-5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[#F2F5F3]">
-            {muted ? <VolumeX className="h-4.5 w-4.5 text-red-400" /> : <Volume2 className="h-4.5 w-4.5 text-emerald-400" />}
-            <span>Volume</span>
-          </div>
-          <span className="font-mono-num text-sm font-semibold text-emerald-400">{muted ? 'Muted' : `${volume}%`}</span>
-        </div>
+      {/* Sound & Display Sliders */}
+      <section className="ios-card space-y-3.5 p-4">
+        <h2 className="ios-section-label px-1">Sound &amp; Display</h2>
 
-        <input
-          type="range"
-          min="0"
-          max="100"
-          value={volume}
-          onChange={(e) => handleVolumeChange(Number(e.target.value))}
-          className="cx-slider w-full"
+        <IOSControlSlider
+          value={muted ? 0 : volume}
+          onChange={handleVolumeChange}
+          onCommit={commitVolume}
+          label="Master Volume"
+          valueLabel={muted ? 'Muted' : `${volume}%`}
+          icon={muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+          fillClassName="bg-white"
         />
 
         <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
             onClick={() => act('volume_down')}
-            className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-[#181F1C] text-xs font-semibold text-[#F2F5F3]"
+            className="ios-press flex min-h-[42px] items-center justify-center gap-1.5 rounded-[12px] bg-[#2C2C2E] text-[13px] font-semibold text-white"
           >
-            <Volume1 className="h-4 w-4" />
-            <span>Vol -</span>
+            <Volume1 className="h-4 w-4 text-white/75" />
+            <span>Vol −</span>
           </button>
           <button
             type="button"
             onClick={() => act('mute')}
-            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold ${
-              muted
-                ? 'border-red-500/40 bg-red-500/15 text-red-300'
-                : 'border-white/10 bg-[#181F1C] text-[#F2F5F3]'
+            className={`ios-press flex min-h-[42px] items-center justify-center gap-1.5 rounded-[12px] text-[13px] font-semibold ${
+              muted ? 'bg-[#FF453A]/20 text-[#FF453A]' : 'bg-[#2C2C2E] text-white'
             }`}
           >
             <VolumeX className="h-4 w-4" />
@@ -161,34 +180,24 @@ export const MediaPage: React.FC = () => {
           <button
             type="button"
             onClick={() => act('volume_up')}
-            className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-[#181F1C] text-xs font-semibold text-[#F2F5F3]"
+            className="ios-press flex min-h-[42px] items-center justify-center gap-1.5 rounded-[12px] bg-[#2C2C2E] text-[13px] font-semibold text-white"
           >
-            <Volume2 className="h-4 w-4" />
+            <Volume2 className="h-4 w-4 text-white/75" />
             <span>Vol +</span>
           </button>
         </div>
-      </section>
 
-      {/* Display Brightness */}
-      <section className="surface-panel space-y-3 p-5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[#F2F5F3]">
-            <Sun className="h-4.5 w-4.5 text-emerald-400" />
-            <span>Display Brightness</span>
-          </div>
-          <span className="font-mono-num text-sm font-semibold text-emerald-400">{brightness}%</span>
-        </div>
-
-        <input
-          type="range"
-          min="0"
-          max="100"
+        <IOSControlSlider
           value={brightness}
-          onChange={(e) => handleBrightnessChange(Number(e.target.value))}
-          className="cx-slider w-full"
+          onChange={handleBrightnessChange}
+          onCommit={commitBrightness}
+          label="Brightness"
+          valueLabel={`${brightness}%`}
+          icon={<Sun className="h-5 w-5" />}
+          fillClassName="bg-[#FFD60A]"
         />
 
-        {note && <p className="text-[11px] leading-relaxed text-[#9BA8A2]">{note}</p>}
+        {note && <p className="text-[11px] leading-relaxed text-white/50">{note}</p>}
       </section>
     </div>
   );

@@ -9,7 +9,6 @@ import {
   AppWindow,
   ExternalLink,
   RefreshCw,
-  AlertTriangle,
 } from 'lucide-react';
 import { ApprovedApp, RunningAppInfo, WindowInfo } from '../../../../shared/protocol/types';
 import { useControlX } from '../contexts/ControlXContext';
@@ -81,54 +80,52 @@ export const SystemPage: React.FC = () => {
   return (
     <div className="space-y-4">
       {feedback && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-200">
+        <div className="rounded-[14px] border border-[#0A84FF]/30 bg-[#0A84FF]/14 px-4 py-3 text-[13px] text-sky-100">
           {feedback}
         </div>
       )}
 
       {/* Telemetry Cards */}
       <section className="grid grid-cols-2 gap-3">
-        <div className="surface-panel p-4">
-          <div className="flex items-center gap-2 text-xs text-[#9BA8A2]">
-            <Cpu className="h-4 w-4 text-emerald-400" />
+        <div className="ios-card p-4">
+          <div className="flex items-center gap-2 text-[12px] text-white/55">
+            <Cpu className="h-4 w-4 text-[#0A84FF]" />
             <span>CPU Load</span>
           </div>
-          <div className="font-mono-num mt-2 text-2xl font-semibold text-[#F2F5F3]">
+          <div className="font-mono-num mt-2 text-[24px] font-bold tracking-tight text-white">
             {telemetry ? `${telemetry.cpu_percent}%` : '--'}
           </div>
-          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#1F2824]">
+          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#2C2C2E]">
             <div
-              className="h-full rounded-full bg-emerald-500 transition-all"
+              className="h-full rounded-full bg-[#0A84FF] transition-[width] duration-200"
               style={{ width: `${Math.min(100, telemetry?.cpu_percent ?? 0)}%` }}
             />
           </div>
         </div>
 
-        <div className="surface-panel p-4">
-          <div className="flex items-center gap-2 text-xs text-[#9BA8A2]">
-            <HardDrive className="h-4 w-4 text-emerald-400" />
+        <div className="ios-card p-4">
+          <div className="flex items-center gap-2 text-[12px] text-white/55">
+            <HardDrive className="h-4 w-4 text-white/70" />
             <span>Memory</span>
           </div>
-          <div className="font-mono-num mt-2 text-2xl font-semibold text-[#F2F5F3]">
+          <div className="font-mono-num mt-2 text-[24px] font-bold tracking-tight text-white">
             {telemetry ? `${telemetry.memory_percent}%` : '--'}
           </div>
-          <div className="font-mono-num mt-1 text-[11px] text-[#9BA8A2]">
+          <div className="font-mono-num mt-1 text-[11px] text-white/50">
             {telemetry ? `${telemetry.memory_used_gb} / ${telemetry.memory_total_gb} GB` : '--'}
           </div>
         </div>
       </section>
 
-      {/* Power Controls (Explicit Confirmation Required) */}
-      <section className="surface-panel p-4">
-        <h2 className="mb-3 text-xs font-semibold tracking-wider text-[#9BA8A2] uppercase">
-          Power Controls (Confirmation Required)
-        </h2>
-        <div className="grid grid-cols-2 gap-2.5">
+      {/* Power Controls */}
+      <section className="ios-card p-4">
+        <h2 className="ios-section-label mb-3">Power Controls</h2>
+        <div className="grid grid-cols-2 gap-2">
           {[
-            { id: 'lock' as PowerAction, label: 'Lock PC', icon: Lock, tone: 'text-[#F2F5F3]' },
-            { id: 'sleep' as PowerAction, label: 'Sleep', icon: Moon, tone: 'text-[#F2F5F3]' },
-            { id: 'restart' as PowerAction, label: 'Restart', icon: RotateCcw, tone: 'text-amber-300' },
-            { id: 'shutdown' as PowerAction, label: 'Shutdown', icon: Power, tone: 'text-red-300' },
+            { id: 'lock' as PowerAction, label: 'Lock PC', icon: Lock, tone: 'text-white bg-[#2C2C2E]' },
+            { id: 'sleep' as PowerAction, label: 'Sleep', icon: Moon, tone: 'text-[#0A84FF] bg-[#0A84FF]/15' },
+            { id: 'restart' as PowerAction, label: 'Restart', icon: RotateCcw, tone: 'text-[#FF9F0A] bg-[#FF9F0A]/15' },
+            { id: 'shutdown' as PowerAction, label: 'Shut Down', icon: Power, tone: 'text-[#FF453A] bg-[#FF453A]/15' },
           ].map((btn) => {
             const Icon = btn.icon;
             return (
@@ -136,7 +133,7 @@ export const SystemPage: React.FC = () => {
                 key={btn.id}
                 type="button"
                 onClick={() => setPendingPower(btn.id)}
-                className={`flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#181F1C] text-xs font-semibold transition-colors active:bg-[#26322D] ${btn.tone}`}
+                className={`ios-press flex min-h-[46px] items-center justify-center gap-2 rounded-[14px] text-[13px] font-semibold ${btn.tone}`}
               >
                 <Icon className="h-4 w-4" />
                 <span>{btn.label}</span>
@@ -146,11 +143,11 @@ export const SystemPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Approved Applications Launcher */}
-      <section className="surface-panel p-4">
+      {/* Quick Launch */}
+      <section className="ios-card p-4">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-xs font-semibold tracking-wider text-[#9BA8A2] uppercase">Approved Applications</h2>
-          <span className="text-[11px] text-[#64726C]">Allowlist Only</span>
+          <h2 className="ios-section-label">Quick Launch</h2>
+          <span className="text-[11px] text-white/40">Allowlisted</span>
         </div>
         <div className="grid grid-cols-2 gap-2">
           {approvedApps.map((app) => (
@@ -158,104 +155,99 @@ export const SystemPage: React.FC = () => {
               key={app.id}
               type="button"
               onClick={() => handleLaunchApp(app)}
-              className="flex min-h-[46px] items-center justify-between rounded-xl border border-white/[0.07] bg-[#181F1C] px-3 text-left text-xs font-medium text-[#F2F5F3] active:bg-emerald-500/15"
+              className="ios-press flex min-h-[42px] items-center justify-between rounded-[12px] bg-[#2C2C2E] px-3 text-left text-[13px] font-medium text-white"
             >
               <span className="truncate">{app.name}</span>
-              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#0A84FF]" />
             </button>
           ))}
         </div>
       </section>
 
-      {/* Window Switcher (Windows 10/11) */}
+      {/* Open Windows */}
       {windows.length > 0 && (
-        <section className="surface-panel p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-xs font-semibold tracking-wider text-[#9BA8A2] uppercase">Open Windows</h2>
-            <button type="button" onClick={loadSystemLists} className="text-xs text-emerald-400">
-              <RefreshCw className="h-3.5 w-3.5" />
+        <section className="ios-card overflow-hidden">
+          <div className="flex items-center justify-between px-4 pt-4 pb-2">
+            <h2 className="ios-section-label">Open Windows</h2>
+            <button type="button" onClick={loadSystemLists} className="ios-press text-[#0A84FF]">
+              <RefreshCw className="h-4 w-4" />
             </button>
           </div>
-          <div className="space-y-2">
+          <div className="divide-y divide-white/[0.07]">
             {windows.slice(0, 8).map((w) => (
               <button
                 key={w.handle}
                 type="button"
                 onClick={() => handleSwitchWindow(w)}
-                className={`flex min-h-[44px] w-full items-center justify-between rounded-xl border px-3 text-left text-xs ${
-                  w.is_active
-                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
-                    : 'border-white/[0.06] bg-[#181F1C] text-[#F2F5F3]'
+                className={`ios-press flex min-h-[46px] w-full items-center justify-between px-4 text-left text-[13px] ${
+                  w.is_active ? 'bg-[#0A84FF]/15 text-white' : 'text-white/85'
                 }`}
               >
-                <div className="flex min-w-0 items-center gap-2">
-                  <AppWindow className="h-4 w-4 shrink-0 text-[#9BA8A2]" />
-                  <span className="truncate">{w.title}</span>
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <AppWindow className={`h-4 w-4 shrink-0 ${w.is_active ? 'text-[#0A84FF]' : 'text-white/45'}`} />
+                  <span className="truncate font-medium">{w.title}</span>
                 </div>
-                <span className="ml-2 shrink-0 text-[10px] text-[#9BA8A2]">{w.process_name}</span>
+                <span className="ml-2 shrink-0 text-[11px] text-white/45">{w.process_name}</span>
               </button>
             ))}
           </div>
         </section>
       )}
 
-      {/* Running Processes */}
-      <section className="surface-panel p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-xs font-semibold tracking-wider text-[#9BA8A2] uppercase">Top Running Processes</h2>
+      {/* Top Running Processes */}
+      <section className="ios-card overflow-hidden">
+        <div className="flex items-center justify-between px-4 pt-4 pb-2">
+          <h2 className="ios-section-label">Top Processes</h2>
           <button
             type="button"
             onClick={() => {
               refreshTelemetry();
               loadSystemLists();
             }}
-            className="text-xs text-emerald-400"
+            className="ios-press text-[12px] font-semibold text-[#0A84FF]"
           >
             Refresh
           </button>
         </div>
-        <div className="space-y-1.5">
+        <div className="divide-y divide-white/[0.07]">
           {runningApps.slice(0, 8).map((proc) => (
-            <div
-              key={proc.pid}
-              className="flex items-center justify-between rounded-lg bg-[#181F1C]/60 px-3 py-2 text-xs"
-            >
-              <span className="truncate text-[#F2F5F3]">{proc.name}</span>
-              <span className="font-mono-num shrink-0 text-[#9BA8A2]">{proc.memory_mb} MB</span>
+            <div key={proc.pid} className="flex items-center justify-between px-4 py-2.5 text-[13px]">
+              <span className="truncate text-white/90">{proc.name}</span>
+              <span className="font-mono-num shrink-0 text-[12px] text-white/50">{proc.memory_mb} MB</span>
             </div>
           ))}
         </div>
       </section>
 
-      {/* Power Confirmation Modal */}
+      {/* Native iOS Action Sheet */}
       {pendingPower && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-5 backdrop-blur-sm">
-          <div className="surface-panel w-full max-w-sm space-y-4 p-5">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
-                <AlertTriangle className="h-5 w-5" />
+        <div
+          onClick={() => setPendingPower(null)}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 pb-6"
+        >
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md space-y-2.5">
+            <div className="ios-card overflow-hidden text-center">
+              <div className="border-b border-white/[0.09] px-5 py-4">
+                <div className="text-[13px] font-semibold capitalize text-white">Confirm {pendingPower}</div>
+                <p className="mt-1 text-[12px] text-white/55">
+                  This will immediately {pendingPower} your Windows laptop.
+                </p>
               </div>
-              <div>
-                <h3 className="text-base font-semibold capitalize text-[#F2F5F3]">Confirm {pendingPower}</h3>
-                <p className="text-xs text-[#9BA8A2]">This will immediately {pendingPower} your Windows laptop.</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setPendingPower(null)}
-                className="min-h-[46px] rounded-xl border border-white/10 bg-[#181F1C] text-xs font-semibold text-[#F2F5F3]"
-              >
-                Cancel
-              </button>
               <button
                 type="button"
                 onClick={confirmPowerAction}
-                className="min-h-[46px] rounded-xl bg-red-500 text-xs font-semibold text-white hover:bg-red-400"
+                className="ios-press flex min-h-[54px] w-full items-center justify-center text-[17px] font-semibold capitalize text-[#FF453A]"
               >
-                Confirm {pendingPower}
+                {pendingPower} Laptop
               </button>
             </div>
+            <button
+              type="button"
+              onClick={() => setPendingPower(null)}
+              className="ios-card ios-press flex min-h-[54px] w-full items-center justify-center text-[17px] font-semibold text-[#0A84FF]"
+            >
+              Cancel
+            </button>
           </div>
         </div>
       )}
