@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { SlidersHorizontal, Hand, MousePointerClick } from 'lucide-react';
+import { SlidersHorizontal, Hand, MousePointerClick, ChevronUp, ChevronDown } from 'lucide-react';
 import { useControlX } from '../contexts/ControlXContext';
 import { useHaptics } from '../hooks/useHaptics';
 import { useWakeLock } from '../hooks/useWakeLock';
@@ -263,6 +263,53 @@ export const TouchpadPage: React.FC = () => {
     st.maxCount = 0;
   };
 
+  const scrollStripLastY = useRef<number | null>(null);
+  const scrollThumbRef = useRef<HTMLDivElement | null>(null);
+
+  const handleScrollStripStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length === 0) return;
+    scrollStripLastY.current = e.touches[0].clientY;
+    if (scrollThumbRef.current) {
+      scrollThumbRef.current.style.opacity = '1';
+      const rect = e.currentTarget.getBoundingClientRect();
+      const relY = Math.max(24, Math.min(rect.height - 24, e.touches[0].clientY - rect.top));
+      scrollThumbRef.current.style.transform = `translate3d(0, ${relY - 22}px, 0)`;
+    }
+  };
+
+  const handleScrollStripMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length === 0 || scrollStripLastY.current === null) return;
+    const curY = e.touches[0].clientY;
+    const dy = curY - scrollStripLastY.current;
+    scrollStripLastY.current = curY;
+
+    if (scrollThumbRef.current) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const relY = Math.max(24, Math.min(rect.height - 24, curY - rect.top));
+      scrollThumbRef.current.style.transform = `translate3d(0, ${relY - 22}px, 0)`;
+    }
+
+    if (Math.abs(dy) >= 0.8) {
+      const dir = touchpadPrefs.naturalScroll ? 1 : -1;
+      touchState.current.accumScrollY += dy * 1.15 * dir;
+      scheduleFlush();
+      setHintIfChanged(dy > 0 ? 'Scrolling down' : 'Scrolling up');
+    }
+  };
+
+  const handleScrollStripEnd = () => {
+    scrollStripLastY.current = null;
+    if (scrollThumbRef.current) {
+      scrollThumbRef.current.style.opacity = '0.35';
+    }
+  };
+
+  const stepScroll = (deltaY: number) => {
+    haptic(8);
+    sendFast('mouse.scroll', { dx: 0, dy: deltaY });
+    setHintIfChanged(deltaY > 0 ? 'Scrolled up' : 'Scrolled down');
+  };
+
   const toggleDragLock = async () => {
     const next = !dragLocked;
     haptic(16);
@@ -354,35 +401,74 @@ export const TouchpadPage: React.FC = () => {
         </div>
       )}
 
-      {/* Zero-Rerender Matte Anodized Magic Trackpad Surface */}
-      <div
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-        onTouchCancel={handleTouchEnd}
-        className={`ios-trackpad relative flex min-h-0 flex-1 touch-none flex-col items-center justify-center overflow-hidden select-none ${
-          dragLocked ? 'ring-1 ring-[#0A84FF]/65' : ''
-        }`}
-      >
-        {/* Subtle physical corner alignment markers */}
-        <span className="pointer-events-none absolute top-4 left-4 h-1.5 w-1.5 rounded-full bg-white/[0.12]" />
-        <span className="pointer-events-none absolute top-4 right-4 h-1.5 w-1.5 rounded-full bg-white/[0.12]" />
-        <span className="pointer-events-none absolute bottom-4 left-4 h-1.5 w-1.5 rounded-full bg-white/[0.12]" />
-        <span className="pointer-events-none absolute right-4 bottom-4 h-1.5 w-1.5 rounded-full bg-white/[0.12]" />
-
+      {/* Zero-Rerender Matte Anodized Magic Trackpad + Dedicated 1-Finger Scroll Strip */}
+      <div className="flex min-h-0 flex-1 gap-2">
         <div
-          ref={dotRef}
-          style={{ opacity: 0, willChange: 'transform, opacity' }}
-          className="pointer-events-none absolute top-0 left-0 h-12 w-12 rounded-full border border-[#0A84FF]/70 bg-[#0A84FF]/22 transition-opacity duration-100"
-        />
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+          onTouchCancel={handleTouchEnd}
+          className={`ios-trackpad relative flex min-h-0 flex-1 touch-none flex-col items-center justify-center overflow-hidden select-none ${
+            dragLocked ? 'ring-1 ring-[#0A84FF]/65' : ''
+          }`}
+        >
+          {/* Subtle physical corner alignment markers */}
+          <span className="pointer-events-none absolute top-4 left-4 h-1.5 w-1.5 rounded-full bg-white/[0.12]" />
+          <span className="pointer-events-none absolute top-4 right-4 h-1.5 w-1.5 rounded-full bg-white/[0.12]" />
+          <span className="pointer-events-none absolute bottom-4 left-4 h-1.5 w-1.5 rounded-full bg-white/[0.12]" />
+          <span className="pointer-events-none absolute right-4 bottom-4 h-1.5 w-1.5 rounded-full bg-white/[0.12]" />
 
-        <div className="pointer-events-none flex flex-col items-center gap-2.5 px-6 text-center">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.04] text-white/30">
-            <MousePointerClick className="h-5 w-5" />
+          <div
+            ref={dotRef}
+            style={{ opacity: 0, willChange: 'transform, opacity' }}
+            className="pointer-events-none absolute top-0 left-0 h-12 w-12 rounded-full border border-[#0A84FF]/70 bg-[#0A84FF]/22 transition-opacity duration-100"
+          />
+
+          <div className="pointer-events-none flex flex-col items-center gap-2.5 px-4 text-center">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.04] text-white/30">
+              <MousePointerClick className="h-5 w-5" />
+            </div>
+            <span className="rounded-full bg-white/[0.04] px-3.5 py-1.5 text-[11.5px] font-medium text-white/42">
+              {gestureHint}
+            </span>
           </div>
-          <span className="rounded-full bg-white/[0.04] px-3.5 py-1.5 text-[11.5px] font-medium text-white/42">
-            {gestureHint}
-          </span>
+        </div>
+
+        {/* Dedicated 1-Finger Vertical Scroll Strip */}
+        <div className="ios-card flex w-11 shrink-0 flex-col items-center justify-between overflow-hidden rounded-[20px] py-1.5 select-none">
+          <button
+            type="button"
+            onClick={() => stepScroll(8)}
+            aria-label="Scroll up"
+            className="ios-press flex h-8 w-8 items-center justify-center rounded-full text-white/55 active:text-[#0A84FF]"
+          >
+            <ChevronUp className="h-4 w-4" />
+          </button>
+
+          <div
+            onTouchStart={handleScrollStripStart}
+            onTouchMove={handleScrollStripMove}
+            onTouchEnd={handleScrollStripEnd}
+            onTouchCancel={handleScrollStripEnd}
+            aria-label="Drag to scroll"
+            className="relative flex w-full flex-1 touch-none flex-col items-center justify-center overflow-hidden"
+          >
+            <div className="pointer-events-none h-[78%] w-[2px] rounded-full bg-white/[0.12]" />
+            <div
+              ref={scrollThumbRef}
+              style={{ opacity: 0.35, willChange: 'transform, opacity' }}
+              className="pointer-events-none absolute top-0 h-11 w-1.5 rounded-full bg-[#0A84FF] transition-opacity duration-150"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => stepScroll(-8)}
+            aria-label="Scroll down"
+            className="ios-press flex h-8 w-8 items-center justify-center rounded-full text-white/55 active:text-[#0A84FF]"
+          >
+            <ChevronDown className="h-4 w-4" />
+          </button>
         </div>
       </div>
 

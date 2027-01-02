@@ -785,9 +785,17 @@
       padding: 11px;
     }
 
-    .demo-pad {
+    .demo-pad-row {
       flex: 1;
-      min-height: 250px;
+      min-height: 245px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 34px;
+      gap: 7px;
+    }
+
+    .demo-pad {
+      height: 100%;
+      min-height: 245px;
       border-radius: 16px;
       background: #121317;
       border: 1px solid rgba(255, 255, 255, 0.09);
@@ -798,6 +806,179 @@
       justify-content: center;
       touch-action: none;
       cursor: crosshair;
+    }
+
+    .demo-scroll-strip {
+      height: 100%;
+      border-radius: 14px;
+      background: #17181e;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 0;
+    }
+
+    .demo-scroll-arrow {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      color: #8e8e93;
+      font-size: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .demo-scroll-arrow:active { color: #32c5d2; transform: scale(0.9); }
+
+    .demo-scroll-track {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      touch-action: none;
+      cursor: ns-resize;
+      overflow: hidden;
+    }
+
+    .demo-scroll-rail {
+      width: 2px;
+      height: 82%;
+      margin: auto;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .demo-scroll-thumb {
+      position: absolute;
+      top: 0;
+      width: 6px;
+      height: 36px;
+      border-radius: 999px;
+      background: #32c5d2;
+      transform: translate3d(0, 62px, 0);
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    /* Refined Apple Control Center Media UI inside Phone Preview */
+    .media-hero-card {
+      background: linear-gradient(160deg, #1f1f24 0%, #151519 100%);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 18px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .media-art {
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #ff375f 0%, #d92652 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      flex-shrink: 0;
+      box-shadow: 0 6px 16px rgba(255, 55, 95, 0.3);
+    }
+
+    .eq-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 11px;
+    }
+
+    .eq-bars span {
+      width: 2.5px;
+      border-radius: 2px;
+      background: #30d158;
+      animation: eqPulse 0.9s ease-in-out infinite alternate;
+    }
+
+    .eq-bars span:nth-child(2) { animation-delay: 0.22s; height: 10px; }
+    .eq-bars span:nth-child(3) { animation-delay: 0.45s; height: 6px; }
+    .eq-bars.paused span { animation: none; height: 3px; opacity: 0.45; }
+
+    @keyframes eqPulse {
+      from { height: 3px; }
+      to { height: 11px; }
+    }
+
+    .media-progress {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+
+    .media-progress-fill {
+      height: 100%;
+      width: 44%;
+      border-radius: 999px;
+      background: #ffffff;
+    }
+
+    .cc-slider {
+      position: relative;
+      height: 42px;
+      border-radius: 13px;
+      background: #2c2c2e;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+    }
+
+    .cc-slider-fill {
+      position: absolute;
+      inset: 0 auto 0 0;
+      border-radius: 13px;
+      pointer-events: none;
+      transition: width 70ms linear;
+    }
+
+    .cc-slider-fill.vol { background: #ffffff; }
+    .cc-slider-fill.bright { background: #ffd60a; }
+
+    .cc-slider-fg {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #111318;
+      mix-blend-mode: normal;
+      pointer-events: none;
+    }
+
+    .cc-slider-fg .pill-pct {
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.55);
+      color: #ffffff;
+      font-size: 10.5px;
+    }
+
+    .cc-slider input[type="range"] {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+      z-index: 3;
+      margin: 0;
     }
 
     .demo-pad.drag-on { border-color: rgba(10, 132, 255, 0.72); }
@@ -1563,19 +1744,24 @@
       }
       .pill-arrow { display: none; }
 
-      .stage-window { border-radius: 22px; }
-      .stage-chrome {
-        padding: 10px 12px;
-        font-size: 11px;
-        flex-wrap: wrap;
-        gap: 6px;
+      /* On mobile: show ONLY the sleek Click-It smartphone layout (hide laptop pane & outer box) */
+      .stage-window {
+        background: transparent;
+        border: 0;
+        box-shadow: none;
+        border-radius: 0;
+        margin-top: 6px;
       }
-      .stage-grid { padding: 12px; gap: 14px; }
-      .phone-frame { max-width: 100%; border-radius: 34px; padding: 8px; }
-      .phone-screen { border-radius: 27px; }
-      .laptop-desktop { min-height: 250px; padding: 14px; }
-      .laptop-osd-row { grid-template-columns: minmax(0, 1fr); }
-      .laptop-taskbar { font-size: 10.5px; padding: 9px 12px; }
+      .stage-chrome,
+      .laptop-pane { display: none; }
+      .stage-grid { padding: 0; gap: 0; }
+      .phone-frame {
+        max-width: 344px;
+        border-radius: 40px;
+        padding: 10px;
+        box-shadow: 0 28px 70px rgba(15, 23, 42, 0.28);
+      }
+      .phone-screen { border-radius: 31px; }
 
       .section { padding: 52px 0; }
       .section-head { margin-bottom: 28px; }
@@ -1759,16 +1945,26 @@
                     </div>
                   </div>
 
-                  <!-- 1. TRACKPAD -->
+                  <!-- 1. TRACKPAD + DEDICATED SCROLL STRIP -->
                   <div class="demo-panel" data-panel="pad">
                     <div class="sub-scroll">
                       <div class="sub-head">
                         <button type="button" class="demo-btn" id="demo-drag-btn" style="min-height:28px;padding:0 11px;border-radius:999px;font-size:10.5px;">Drag Mode</button>
-                        <span class="mono" style="font-size:10.5px;color:#0a84ff;font-weight:600;">1.5x Speed</span>
+                        <span class="mono" style="font-size:10.5px;color:#0a84ff;font-weight:600;">1.5x · Scroll</span>
                       </div>
-                      <div class="demo-pad" id="demo-pad">
-                        <div class="demo-cursor" id="demo-cursor"></div>
-                        <div class="demo-pad-label" id="demo-pad-label">Move pointer · Pinch zoom · 3-finger swipe</div>
+                      <div class="demo-pad-row">
+                        <div class="demo-pad" id="demo-pad">
+                          <div class="demo-cursor" id="demo-cursor"></div>
+                          <div class="demo-pad-label" id="demo-pad-label">Move pointer · Pinch zoom · 3-finger swipe</div>
+                        </div>
+                        <div class="demo-scroll-strip" aria-label="Trackpad scroll bar">
+                          <button type="button" class="demo-scroll-arrow" id="demo-scroll-up" aria-label="Scroll up">▲</button>
+                          <div class="demo-scroll-track" id="demo-scroll-track">
+                            <div class="demo-scroll-rail"></div>
+                            <div class="demo-scroll-thumb" id="demo-scroll-thumb"></div>
+                          </div>
+                          <button type="button" class="demo-scroll-arrow" id="demo-scroll-down" aria-label="Scroll down">▼</button>
+                        </div>
                       </div>
                       <div class="demo-paddles">
                         <button type="button" class="demo-btn" id="demo-left">Left Click</button>
@@ -1819,37 +2015,84 @@
                     </div>
                   </div>
 
-                  <!-- 3. MEDIA & AUDIO -->
+                  <!-- 3. MEDIA & AUDIO (Apple Music + Control Center Craft) -->
                   <div class="demo-panel" data-panel="media">
-                    <div class="sub-scroll">
-                      <div class="m-card" style="display:flex;flex-direction:column;gap:12px;">
+                    <div class="sub-scroll" style="gap:10px;">
+                      <div class="media-hero-card">
                         <div style="display:flex;align-items:center;justify-content:space-between;">
                           <span class="sub-title">Now Playing</span>
-                          <span style="font-size:10px;color:#30d158;font-weight:600;" id="demo-state">Playing</span>
+                          <span style="display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;background:rgba(48,209,88,0.14);font-size:10px;color:#30d158;font-weight:600;">
+                            <span class="eq-bars" id="demo-eq"><span></span><span></span><span></span></span>
+                            <span id="demo-state">Playing</span>
+                          </span>
                         </div>
-                        <div style="background:#2c2c2e;border-radius:11px;padding:9px;">
-                          <div style="font-size:12.5px;font-weight:700;" id="demo-track">Midnight City</div>
-                          <div style="font-size:10.5px;color:#9ea4b0;" id="demo-artist">Spotify · Windows SMTC</div>
+
+                        <div style="display:flex;align-items:center;gap:10px;">
+                          <div class="media-art">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                          </div>
+                          <div style="min-width:0;flex:1;">
+                            <div style="font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="demo-track">Midnight City</div>
+                            <div style="font-size:11px;color:#9ea4b0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="demo-artist">Spotify · Windows SMTC</div>
+                          </div>
                         </div>
-                        <div style="display:flex;align-items:center;justify-content:center;gap:16px;">
-                          <button type="button" class="demo-btn" id="demo-prev" style="width:38px;min-height:38px;border-radius:50%;">⏮</button>
-                          <button type="button" class="demo-play-btn" id="demo-play" aria-label="Play or pause">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+
+                        <div>
+                          <div class="media-progress"><div class="media-progress-fill" id="demo-prog"></div></div>
+                          <div class="mono" style="display:flex;justify-content:space-between;font-size:9.5px;color:#7c8394;margin-top:4px;">
+                            <span>1:42</span>
+                            <span>3:58</span>
+                          </div>
+                        </div>
+
+                        <div style="display:flex;align-items:center;justify-content:center;gap:18px;">
+                          <button type="button" class="demo-btn" id="demo-prev" style="width:40px;min-height:40px;border-radius:50%;background:rgba(255,255,255,0.08);" aria-label="Previous">⏮</button>
+                          <button type="button" class="demo-play-btn" id="demo-play" aria-label="Play or pause" style="width:50px;height:50px;box-shadow:0 6px 18px rgba(0,0,0,0.45);">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
                           </button>
-                          <button type="button" class="demo-btn" id="demo-next" style="width:38px;min-height:38px;border-radius:50%;">⏭</button>
+                          <button type="button" class="demo-btn" id="demo-next" style="width:40px;min-height:40px;border-radius:50%;background:rgba(255,255,255,0.08);" aria-label="Next">⏭</button>
+                        </div>
+
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                          <button type="button" class="demo-btn" id="demo-stop" style="min-height:32px;font-size:11px;background:rgba(255,255,255,0.07);">■ Stop</button>
+                          <button type="button" class="demo-btn" id="demo-fs" style="min-height:32px;font-size:11px;background:rgba(255,255,255,0.07);color:#60a5fa;">⛶ Fullscreen</button>
                         </div>
                       </div>
-                      <div class="m-card" style="display:flex;flex-direction:column;gap:11px;">
-                        <span class="sub-title">Sound &amp; Display</span>
-                        <div class="demo-slider-wrap">
-                          <span style="width:42px;">Vol</span>
-                          <input type="range" min="0" max="100" value="68" id="demo-vol" aria-label="Volume" />
-                          <span class="mono" id="demo-vol-val" style="width:30px;text-align:right;">68%</span>
+
+                      <div class="m-card" style="display:flex;flex-direction:column;gap:9px;padding:12px;">
+                        <div style="display:flex;align-items:center;justify-content:space-between;">
+                          <span class="sub-title">Sound &amp; Display</span>
+                          <span style="font-size:10px;color:#0a84ff;font-weight:600;">Phone Vol Keys Active</span>
                         </div>
-                        <div class="demo-slider-wrap">
-                          <span style="width:42px;">Bright</span>
+
+                        <div class="cc-slider">
+                          <div class="cc-slider-fill vol" id="demo-vol-fill" style="width:68%;"></div>
+                          <div class="cc-slider-fg">
+                            <span style="display:inline-flex;align-items:center;gap:6px;">
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                              <span>Volume</span>
+                            </span>
+                            <span class="mono pill-pct" id="demo-vol-val">68%</span>
+                          </div>
+                          <input type="range" min="0" max="100" value="68" id="demo-vol" aria-label="Volume" />
+                        </div>
+
+                        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+                          <button type="button" class="demo-btn" id="demo-vdown" style="min-height:32px;font-size:11px;background:#2c2c2e;">Vol −</button>
+                          <button type="button" class="demo-btn" id="demo-mute" style="min-height:32px;font-size:11px;background:#2c2c2e;">Mute</button>
+                          <button type="button" class="demo-btn" id="demo-vup" style="min-height:32px;font-size:11px;background:#2c2c2e;">Vol +</button>
+                        </div>
+
+                        <div class="cc-slider">
+                          <div class="cc-slider-fill bright" id="demo-bright-fill" style="width:82%;"></div>
+                          <div class="cc-slider-fg">
+                            <span style="display:inline-flex;align-items:center;gap:6px;">
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+                              <span>Brightness</span>
+                            </span>
+                            <span class="mono pill-pct" id="demo-bright-val">82%</span>
+                          </div>
                           <input type="range" min="10" max="100" value="82" id="demo-bright" aria-label="Brightness" />
-                          <span class="mono" id="demo-bright-val" style="width:30px;text-align:right;">82%</span>
                         </div>
                       </div>
                     </div>
@@ -2605,6 +2848,48 @@
       if (midBtn) midBtn.addEventListener('click', function () { setLaptopFeedback('Middle Click', null, 'Middle click executed.'); });
       if (rightBtn) rightBtn.addEventListener('click', function () { setLaptopFeedback('Right Click', null, 'Context menu opened via right click.'); });
 
+      // Trackpad Dedicated Scroll Strip + Wheel Support
+      var sTrack = document.getElementById('demo-scroll-track');
+      var sThumb = document.getElementById('demo-scroll-thumb');
+      var sUp = document.getElementById('demo-scroll-up');
+      var sDown = document.getElementById('demo-scroll-down');
+      var scrollPct = 0.42;
+      function setScrollVisual(nextPct, dirLabel) {
+        scrollPct = Math.max(0, Math.min(1, nextPct));
+        if (sTrack && sThumb) {
+          var maxTop = Math.max(10, sTrack.clientHeight - 36);
+          sThumb.style.transform = 'translate3d(0,' + Math.round(scrollPct * maxTop) + 'px,0)';
+        }
+        if (padLabel) padLabel.textContent = dirLabel + ' · ' + Math.round(scrollPct * 100) + '%';
+        setLaptopFeedback(dirLabel, null, 'Smooth vertical scroll (' + Math.round(scrollPct * 100) + '%) transmitted to active window.');
+      }
+      if (sTrack) {
+        var scrolling = false;
+        sTrack.addEventListener('pointerdown', function (e) {
+          scrolling = true;
+          sTrack.setPointerCapture && sTrack.setPointerCapture(e.pointerId);
+          var r = sTrack.getBoundingClientRect();
+          setScrollVisual((e.clientY - r.top) / Math.max(1, r.height), 'Scrolling');
+        });
+        sTrack.addEventListener('pointermove', function (e) {
+          if (!scrolling) return;
+          var r = sTrack.getBoundingClientRect();
+          var p = (e.clientY - r.top) / Math.max(1, r.height);
+          setScrollVisual(p, p >= scrollPct ? 'Scrolling down' : 'Scrolling up');
+        });
+        sTrack.addEventListener('pointerup', function () { scrolling = false; });
+        sTrack.addEventListener('pointercancel', function () { scrolling = false; });
+      }
+      if (pad) {
+        pad.addEventListener('wheel', function (e) {
+          e.preventDefault();
+          var delta = e.deltaY > 0 ? 0.08 : -0.08;
+          setScrollVisual(scrollPct + delta, delta > 0 ? 'Scrolling down' : 'Scrolling up');
+        }, { passive: false });
+      }
+      if (sUp) sUp.addEventListener('click', function () { setScrollVisual(scrollPct - 0.14, 'Scrolled up'); });
+      if (sDown) sDown.addEventListener('click', function () { setScrollVisual(scrollPct + 0.14, 'Scrolled down'); });
+
       // Keyboard & 123 Numpad -> types live into Laptop window!
       var typedEl = document.getElementById('demo-typed');
       var typedStr = '';
@@ -2641,9 +2926,12 @@
       var demoState = document.getElementById('demo-state');
       var demoTrack = document.getElementById('demo-track');
       var demoArtist = document.getElementById('demo-artist');
+      var demoEq = document.getElementById('demo-eq');
+      var demoMuted = false;
       function renderTrack() {
         if (demoTrack) demoTrack.textContent = tracks[trackIdx].t;
         if (demoArtist) demoArtist.textContent = tracks[trackIdx].a;
+        if (demoEq) demoEq.classList.toggle('paused', !playing);
         setLaptopFeedback(playing ? 'Playing' : 'Paused', tracks[trackIdx].a, '<strong>' + tracks[trackIdx].t + '</strong> · ' + (playing ? 'Playing on laptop speakers' : 'Paused'));
       }
       var prevTr = document.getElementById('demo-prev');
@@ -2655,23 +2943,65 @@
           playing = !playing;
           if (demoState) demoState.textContent = playing ? 'Playing' : 'Paused';
           playBtn.innerHTML = playing
-            ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
-            : '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+            ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
+            : '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
           renderTrack();
         });
       }
+      var stopBtn = document.getElementById('demo-stop');
+      var fsBtn = document.getElementById('demo-fs');
+      if (stopBtn) stopBtn.addEventListener('click', function () {
+        playing = false;
+        if (demoState) demoState.textContent = 'Stopped';
+        if (demoEq) demoEq.classList.add('paused');
+        if (playBtn) playBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+        setLaptopFeedback('Media Stopped', null, 'Playback stopped on laptop.');
+      });
+      if (fsBtn) fsBtn.addEventListener('click', function () { setLaptopFeedback('Fullscreen', null, 'Toggled fullscreen mode on active media player.'); });
+
       var vol = document.getElementById('demo-vol');
-      if (vol) {
-        vol.addEventListener('input', function () {
-          document.getElementById('demo-vol-val').textContent = vol.value + '%';
-          document.getElementById('laptop-vol-txt').textContent = vol.value + '%';
-          document.getElementById('laptop-vol-bar').style.width = vol.value + '%';
-          setLaptopFeedback('Volume ' + vol.value + '%', null, null);
-        });
+      var volFill = document.getElementById('demo-vol-fill');
+      var muteBtn = document.getElementById('demo-mute');
+      function applyVol(v) {
+        var clamped = Math.max(0, Math.min(100, Math.round(v)));
+        if (vol) vol.value = String(clamped);
+        demoMuted = clamped === 0;
+        var pct = demoMuted ? 0 : clamped;
+        if (volFill) volFill.style.width = pct + '%';
+        document.getElementById('demo-vol-val').textContent = demoMuted ? 'Muted' : pct + '%';
+        document.getElementById('laptop-vol-txt').textContent = demoMuted ? 'Muted' : pct + '%';
+        document.getElementById('laptop-vol-bar').style.width = pct + '%';
+        if (muteBtn) {
+          muteBtn.textContent = demoMuted ? 'Unmute' : 'Mute';
+          muteBtn.style.color = demoMuted ? '#ff453a' : '#ffffff';
+        }
+        setLaptopFeedback(demoMuted ? 'Muted' : 'Volume ' + pct + '%', null, null);
       }
+      if (vol) vol.addEventListener('input', function () { applyVol(Number(vol.value)); });
+      var vDown = document.getElementById('demo-vdown');
+      var vUp = document.getElementById('demo-vup');
+      if (vDown) vDown.addEventListener('click', function () { applyVol(Number(vol ? vol.value : 68) - 8); });
+      if (vUp) vUp.addEventListener('click', function () { applyVol(Number(vol ? vol.value : 68) + 8); });
+      if (muteBtn) muteBtn.addEventListener('click', function () {
+        if (!demoMuted) {
+          demoMuted = true;
+          if (volFill) volFill.style.width = '0%';
+          document.getElementById('demo-vol-val').textContent = 'Muted';
+          document.getElementById('laptop-vol-txt').textContent = 'Muted';
+          document.getElementById('laptop-vol-bar').style.width = '0%';
+          muteBtn.textContent = 'Unmute';
+          muteBtn.style.color = '#ff453a';
+          setLaptopFeedback('Muted', null, null);
+        } else {
+          applyVol(Number(vol && Number(vol.value) > 0 ? vol.value : 68));
+        }
+      });
+
       var bright = document.getElementById('demo-bright');
+      var brightFill = document.getElementById('demo-bright-fill');
       if (bright) {
         bright.addEventListener('input', function () {
+          if (brightFill) brightFill.style.width = bright.value + '%';
           document.getElementById('demo-bright-val').textContent = bright.value + '%';
           document.getElementById('laptop-br-txt').textContent = bright.value + '%';
           document.getElementById('laptop-br-bar').style.width = bright.value + '%';
