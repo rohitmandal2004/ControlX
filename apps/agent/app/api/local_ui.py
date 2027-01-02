@@ -142,7 +142,7 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
   <link rel="icon" type="image/png" href="/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Playfair+Display:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <title>Click-It — Connect Your Phone</title>
   <style>
     :root {
@@ -181,15 +181,16 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
     }
     .logo img { width: 100%; height: 100%; display: block; border-radius: 17px; }
     h1 {
-      margin: 0; font-family: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
-      font-size: 28px; font-weight: 700; letter-spacing: -0.03em;
+      margin: 0; font-family: "Playfair Display", Georgia, serif;
+      font-style: italic; font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1;
     }
-    .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
     .pill {
-      display: inline-flex; align-items: center; gap: 8px; padding: 9px 15px;
-      border-radius: 999px; background: var(--surface);
-      border: 0.5px solid rgba(255,255,255,0.1);
-      box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.12);
+      display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.11) 0%, rgba(255,255,255,0.04) 100%);
+      border: 0.5px solid rgba(255,255,255,0.16);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 6px 18px rgba(0,0,0,0.35);
       font-size: 13px; font-weight: 600;
     }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.3); }
@@ -255,13 +256,24 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
     }
     .tab.active { background: #3A3A3C; color: #fff; }
     button.btn {
-      padding: 9px 14px; border-radius: 10px; border: none;
-      background: #3A3A3C; color: var(--text); font-size: 13px; font-weight: 600;
-      cursor: pointer; transition: transform 110ms cubic-bezier(0.23,1,0.32,1), background-color 120ms ease;
+      padding: 9px 16px; border-radius: 999px;
+      border: 0.5px solid rgba(255,255,255,0.16);
+      background: linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.05) 100%);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 4px 12px rgba(0,0,0,0.3);
+      color: var(--text); font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease;
     }
-    button.btn:active { transform: scale(0.97); }
-    button.btn.primary { background: var(--blue); color: #fff; width: 100%; padding: 12px 16px; margin-top: 12px; }
-    button.btn.danger { background: rgba(255,69,58,0.18); color: #FF453A; }
+    button.btn.primary {
+      background: linear-gradient(180deg, #1E90FF 0%, #0A84FF 100%);
+      border-color: rgba(255,255,255,0.24);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.34), 0 6px 18px rgba(10,132,255,0.32);
+      color: #fff; width: 100%; padding: 12px 18px; margin-top: 12px;
+    }
+    button.btn.danger {
+      background: linear-gradient(180deg, rgba(255,69,58,0.24) 0%, rgba(255,69,58,0.14) 100%);
+      border-color: rgba(255,69,58,0.35);
+      color: #FF6961;
+    }
     .guide-step {
       display: flex; gap: 12px; align-items: flex-start; padding: 12px;
       border-radius: 14px; background: var(--elevated); margin-bottom: 10px;
@@ -333,7 +345,7 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
 
         <div class="tabs" id="netTabs" style="display:none">
           <button class="tab active" data-net="lan" onclick="switchNet('lan')">Same Wi-Fi</button>
-          <button class="tab" data-net="tailscale" id="tsTab" onclick="switchNet('tailscale')" style="display:none">Tailscale</button>
+          <button class="tab" data-net="tailscale" id="tsTab" onclick="switchNet('tailscale')" style="display:none"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-2px;margin-right:4px;" aria-hidden="true"><circle cx="5" cy="5" r="2.2" opacity="0.35"/><circle cx="12" cy="5" r="2.2" opacity="0.35"/><circle cx="19" cy="5" r="2.2" opacity="0.35"/><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/><circle cx="5" cy="19" r="2.2" opacity="0.35"/><circle cx="12" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2" opacity="0.35"/></svg>Tailscale</button>
           <button class="tab" data-net="wireguard" id="wgTab" onclick="switchNet('wireguard')" style="display:none">WireGuard</button>
         </div>
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import { RefreshCw, Shield } from 'lucide-react';
 import { ConnectionState } from '../services/controlxClient';
+import { TailscaleLogo } from './BrandIcons';
 
 interface StatusBadgeProps {
   state: ConnectionState;
@@ -25,12 +26,12 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ state, latencyMs, netw
 
   return (
     <div
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-semibold tracking-[-0.01em] ${
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-semibold tracking-[-0.01em] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] ${
         isConnected
-          ? 'border-[#30D158]/25 bg-[#30D158]/10 text-white'
+          ? 'border-[#30D158]/30 bg-gradient-to-b from-[#30D158]/16 to-[#30D158]/8 text-white'
           : isBusy
             ? 'border-[#FF9F0A]/30 bg-[#FF9F0A]/12 text-[#FF9F0A]'
-            : 'border-white/10 bg-[#1C1C1E] text-white/55'
+            : 'border-white/12 bg-white/[0.06] text-white/55'
       }`}
     >
       {isBusy ? (
@@ -51,7 +52,10 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ state, latencyMs, netw
               ? 'Connecting'
               : 'Offline'}
       </span>
-      {isConnected && (networkMode === 'tailscale' || networkMode === 'wireguard') && (
+      {isConnected && networkMode === 'tailscale' && (
+        <TailscaleLogo className="h-3.5 w-3.5 text-[#64D2FF]" />
+      )}
+      {isConnected && networkMode === 'wireguard' && (
         <Shield className="h-3 w-3 text-[#0A84FF]" />
       )}
       {isConnected && latencyMs !== null && (

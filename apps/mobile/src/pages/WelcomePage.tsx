@@ -91,9 +91,9 @@ export const WelcomePage: React.FC = () => {
         {/* Flagship Apple-style App Icon Hero */}
         <div className="mb-8 flex flex-col items-start">
           <div className="mb-6 flex items-center gap-4">
-            <ControlXLogo className="h-[92px] w-[92px] shrink-0 drop-shadow-[0_14px_30px_rgba(0,0,0,0.68)]" />
+            <ControlXLogo className="h-[88px] w-[88px] shrink-0 drop-shadow-[0_14px_30px_rgba(0,0,0,0.68)]" />
             <div>
-              <div className="font-display text-[28px] font-bold tracking-[-0.035em] text-white leading-tight">
+              <div className="font-brand-italic pr-1 text-[34px] leading-tight text-white">
                 Click-It
               </div>
               <div className="mt-1 text-[13px] font-medium text-white/55">
@@ -152,7 +152,7 @@ export const WelcomePage: React.FC = () => {
         <button
           type="button"
           onClick={() => setScannerOpen(true)}
-          className="ios-btn-primary ios-press flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-[16px] px-6 text-[16px] font-semibold tracking-[-0.015em]"
+          className="ios-btn-primary ios-press flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-full px-6 text-[16px] font-semibold tracking-[-0.015em]"
         >
           <QrCode className="h-5 w-5" />
           <span>Scan QR Code</span>

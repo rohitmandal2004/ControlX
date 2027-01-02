@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Laptop,
   BatteryCharging,
   Battery,
   MousePointer2,
@@ -17,6 +16,7 @@ import {
   Share2,
 } from 'lucide-react';
 import { ScreenId, useControlX } from '../contexts/ControlXContext';
+import { renderHostOsLogo, TailscaleLogo } from '../components/BrandIcons';
 
 const CONTROLS: Array<{
   id: ScreenId;
@@ -129,11 +129,13 @@ export const DashboardPage: React.FC = () => {
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3.5">
             <div
-              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] shadow-[inset_0_0.5px_0_rgba(255,255,255,0.18)] ${
-                isConnected ? 'bg-[#0A84FF]/18 text-[#0A84FF]' : 'bg-white/[0.08] text-white/60'
+              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-[15px] border border-white/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] ${
+                isConnected
+                  ? 'bg-gradient-to-b from-[#0A84FF]/24 to-[#0A84FF]/12 text-[#64D2FF]'
+                  : 'bg-white/[0.08] text-white/60'
               }`}
             >
-              <Laptop className="h-[22px] w-[22px]" />
+              {renderHostOsLogo(telemetry?.os, 'h-[22px] w-[22px]')}
             </div>
             <div className="min-w-0">
               <h1 className="ios-title-md truncate text-[18px] text-white">{laptopName}</h1>
@@ -188,7 +190,10 @@ export const DashboardPage: React.FC = () => {
           </div>
 
           <div className="ios-subtle px-3 py-2.5">
-            <div className="text-[11px] font-medium text-white/50">Network</div>
+            <div className="flex items-center gap-1 text-[11px] font-medium text-white/50">
+              {session?.network_mode === 'tailscale' && <TailscaleLogo className="h-3 w-3 text-[#64D2FF]" />}
+              <span>Network</span>
+            </div>
             <div className="mt-1 truncate text-[14px] font-semibold text-white">{networkLabel}</div>
           </div>
 

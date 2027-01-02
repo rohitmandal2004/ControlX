@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { ApprovedApp, RunningAppInfo, WindowInfo } from '../../../../shared/protocol/types';
 import { useControlX } from '../contexts/ControlXContext';
+import { renderAppBrandIcon } from '../components/BrandIcons';
 
 type PowerAction = 'lock' | 'sleep' | 'restart' | 'shutdown';
 
@@ -169,16 +170,19 @@ export const SystemPage: React.FC = () => {
           <h2 className="ios-section-label">Quick Launch</h2>
           <span className="text-[11px] font-medium text-white/40">Allowlisted</span>
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2.5">
           {approvedApps.map((app) => (
             <button
               key={app.id}
               type="button"
               onClick={() => handleLaunchApp(app)}
-              className="ios-press flex min-h-[44px] items-center justify-between rounded-[13px] bg-[#2C2C2E] px-3.5 text-left text-[13.5px] font-medium text-white"
+              className="ios-glass-pill ios-press flex min-h-[50px] items-center gap-2.5 rounded-[16px] px-3 text-left text-[13px] font-semibold text-white"
             >
-              <span className="truncate">{app.name}</span>
-              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#0A84FF]" />
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-black/40 border border-white/10">
+                {renderAppBrandIcon(app.id || app.name, 'h-[18px] w-[18px]')}
+              </span>
+              <span className="min-w-0 flex-1 truncate">{app.name}</span>
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-white/35" />
             </button>
           ))}
         </div>

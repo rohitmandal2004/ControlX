@@ -36,12 +36,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             onClick={() => setScreen('dashboard')}
             className="ios-press flex min-w-0 items-center gap-3 text-left"
           >
-            <ControlXLogo className="h-12 w-12 shrink-0 drop-shadow-[0_3px_10px_rgba(0,0,0,0.5)]" />
+            <ControlXLogo className="h-11 w-11 shrink-0 drop-shadow-[0_4px_12px_rgba(0,0,0,0.55)]" />
             <div className="min-w-0">
-              <div className="font-display text-[20px] font-bold tracking-[-0.03em] text-white leading-tight">
+              <div className="font-brand-italic pr-1 text-[23px] leading-tight text-white">
                 Click-It
               </div>
-              <div className="max-w-[140px] truncate text-[12px] font-medium text-white/50">
+              <div className="max-w-[140px] truncate text-[11.5px] font-medium text-white/50">
                 {session?.laptop_name || 'Not Linked'}
               </div>
             </div>

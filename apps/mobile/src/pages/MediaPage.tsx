@@ -15,6 +15,7 @@ import {
 import { useControlX } from '../contexts/ControlXContext';
 import { useHaptics } from '../hooks/useHaptics';
 import { IOSControlSlider } from '../components/IOSControls';
+import { renderAppBrandIcon } from '../components/BrandIcons';
 import { hasNativeAndroidBridge, setNativeVolumeKeysEnabled } from '../services/nativeBridge';
 
 interface NowPlayingInfo {
@@ -144,27 +145,34 @@ export const MediaPage: React.FC = () => {
           </span>
         </div>
 
-        <div className="mb-6 flex items-center gap-3.5 rounded-[16px] bg-white/[0.05] p-3.5">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] bg-[#FF375F] text-white shadow-[inset_0_0.5px_0_rgba(255,255,255,0.28)]">
-            <Music2 className="h-5 w-5" />
+        <div className="mb-6 flex items-center gap-3.5 rounded-[18px] border border-white/[0.08] bg-gradient-to-b from-white/[0.08] to-white/[0.03] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[13px] bg-gradient-to-br from-[#2C2C32] to-[#1A1A1E] border border-white/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]">
+            {nowPlaying?.app ? renderAppBrandIcon(nowPlaying.app, 'h-6 w-6') : <Music2 className="h-5 w-5 text-[#FF375F]" />}
           </div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[15px] font-semibold tracking-[-0.015em] text-white">
               {nowPlaying?.title || 'Nothing Playing'}
             </div>
-            <div className="mt-0.5 truncate text-[12.5px] text-white/52">
+            <div className="mt-0.5 truncate text-[12.5px] text-white/55">
               {nowPlaying?.artist || 'Play audio or video on your laptop'}
             </div>
           </div>
           {nowPlaying && (
             <span
-              className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold capitalize ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-semibold capitalize ${
                 nowPlaying.status === 'playing'
-                  ? 'bg-[#30D158]/18 text-[#30D158]'
+                  ? 'bg-[#30D158]/16 text-[#30D158]'
                   : 'bg-white/10 text-white/60'
               }`}
             >
-              {nowPlaying.status}
+              {nowPlaying.status === 'playing' && (
+                <span className="ios-eq" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </span>
+              )}
+              <span>{nowPlaying.status}</span>
             </span>
           )}
         </div>
@@ -211,7 +219,7 @@ export const MediaPage: React.FC = () => {
           <button
             type="button"
             onClick={() => act('stop')}
-            className="ios-press flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] bg-white/[0.07] text-[13.5px] font-semibold text-white"
+            className="ios-glass-pill ios-press flex min-h-[44px] items-center justify-center gap-2 rounded-full text-[13.5px] font-semibold text-white"
           >
             <Square className="h-4 w-4 text-white/65" />
             <span>Stop</span>
@@ -219,7 +227,7 @@ export const MediaPage: React.FC = () => {
           <button
             type="button"
             onClick={() => act('fullscreen')}
-            className="ios-press flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] bg-white/[0.07] text-[13.5px] font-semibold text-white"
+            className="ios-glass-pill ios-press flex min-h-[44px] items-center justify-center gap-2 rounded-full text-[13.5px] font-semibold text-white"
           >
             <Maximize2 className="h-4 w-4 text-[#0A84FF]" />
             <span>Fullscreen</span>
