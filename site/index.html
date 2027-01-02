@@ -50,14 +50,28 @@
       -moz-osx-font-smoothing: grayscale;
       scroll-behavior: smooth;
       text-rendering: optimizeLegibility;
+      overflow-x: clip;
+      max-width: 100%;
     }
 
     body {
       background: var(--bg);
       color: var(--ink);
       line-height: 1.55;
-      overflow-x: hidden;
+      overflow-x: clip;
+      max-width: 100%;
       padding-bottom: env(safe-area-inset-bottom, 0px);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .container > *,
+    .hero-band > *,
+    .stage-grid > *,
+    .plat-panel > *,
+    .bento > *,
+    .flow-grid > *,
+    .faq-list > * {
+      min-width: 0;
     }
 
     h1, h2, h3, .brand-name, .phone-brand-title {
@@ -303,6 +317,7 @@
     /* Centered Editorial Hero */
     .hero-center {
       text-align: center;
+      width: 100%;
       max-width: 860px;
       margin: 0 auto;
       padding: 6px 0;
@@ -327,16 +342,18 @@
     .announce-pill {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 9px;
       padding: 7px 14px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.76);
+      background: rgba(255, 255, 255, 0.78);
       border: 1px solid rgba(17, 19, 24, 0.08);
       box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
       font-size: 13px;
       font-weight: 500;
       color: var(--ink);
-      margin-bottom: 26px;
+      max-width: 100%;
+      margin-bottom: 24px;
       transition: background 140ms ease, transform 120ms ease;
     }
 
@@ -355,13 +372,14 @@
     }
 
     .hero-center h1 {
-      font-size: clamp(40px, 5.2vw, 68px);
+      font-size: clamp(32px, 5.2vw, 68px);
       font-weight: 600;
-      line-height: 1.05;
-      letter-spacing: -0.042em;
+      line-height: 1.06;
+      letter-spacing: -0.04em;
       color: var(--ink);
       margin-bottom: 24px;
       max-width: 22ch;
+      overflow-wrap: break-word;
     }
 
     .hero-actions {
@@ -996,6 +1014,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
       padding: 12px 16px;
       background: #151821;
       border-bottom: 1px solid var(--dark-border);
@@ -1107,6 +1127,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px 12px;
       padding: 10px 16px;
       background: rgba(12, 14, 19, 0.92);
       border-top: 1px solid var(--dark-border);
@@ -1459,43 +1481,129 @@
 
     @media (max-width: 1240px) {
       .hero-band {
-        grid-template-columns: 1fr;
-        padding: 18px 0 32px;
+        grid-template-columns: minmax(0, 1fr);
+        padding: 18px 0 30px;
       }
       .hero-flank { display: none; }
       .stage-grid {
-        grid-template-columns: 332px minmax(0, 1fr);
+        grid-template-columns: 320px minmax(0, 1fr);
       }
       .inspector-pane { display: none; }
     }
 
-    /* Tablet */
+    /* Tablet (iPad / Android Tablets: 641px - 960px) */
     @media (max-width: 960px) {
       .nav { display: none; }
-      .stage-grid { grid-template-columns: 1fr; padding: 18px; }
-      .laptop-desktop { min-height: 300px; }
-      .plat-panel.active { grid-template-columns: 1fr; padding: 26px; }
+      .stage-grid {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 18px;
+        gap: 18px;
+      }
+      .phone-frame { max-width: 340px; }
+      .laptop-desktop { min-height: 290px; }
+      .plat-panel.active {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 26px;
+        gap: 24px;
+      }
       .span-7, .span-5, .span-4, .span-6 { grid-column: span 6; }
-      .flow-grid, .faq-list { grid-template-columns: 1fr; }
+      .flow-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .faq-list { grid-template-columns: minmax(0, 1fr); }
     }
 
-    /* Mobile (iOS & Android) */
+    /* Mobile (iOS & Android: <= 640px) */
     @media (max-width: 640px) {
-      .topbar-inner { padding: 11px 16px; }
-      .brand img { width: 38px; height: 38px; }
-      .brand-name { font-size: 19px; }
+      .topbar-inner { padding: 10px 14px; gap: 10px; }
+      .nav-left { gap: 12px; min-width: 0; }
+      .brand { gap: 9px; }
+      .brand img { width: 34px; height: 34px; border-radius: 9px; }
+      .brand-name { font-size: 18px; }
+      .nav-right { gap: 6px; flex-shrink: 0; }
+      .pill-dark { min-height: 36px; padding: 0 15px; font-size: 13px; }
       .pill-outline.hide-xs { display: none; }
-      .container { padding: 0 16px; }
-      .hero-shell { padding-top: calc(82px + env(safe-area-inset-top, 0px)); padding-bottom: 36px; }
-      .hero-center { padding: 14px 0 28px; }
-      .cross-net-pill { border-radius: 18px; padding: 10px 14px; text-align: left; }
-      .section { padding: 58px 0; }
-      .platform-tabs { grid-template-columns: repeat(2, 1fr); border-radius: 18px; }
-      .plat-tab { border-radius: 12px; }
+
+      .container { padding: 0 14px; }
+      .hero-shell {
+        padding-top: calc(74px + env(safe-area-inset-top, 0px));
+        padding-bottom: 32px;
+      }
+      .hero-band { padding: 8px 0 22px; }
+      .hero-center { padding: 4px 0; }
+      .announce-pill {
+        width: 100%;
+        font-size: 12px;
+        padding: 7px 12px;
+        border-radius: 16px;
+        margin-bottom: 18px;
+        text-align: left;
+      }
+      .hero-center h1 {
+        font-size: clamp(30px, 8.4vw, 40px);
+        line-height: 1.08;
+        margin-bottom: 20px;
+      }
+      .hero-actions {
+        width: 100%;
+        gap: 10px;
+        margin-bottom: 18px;
+      }
+      .hero-actions .pill-dark {
+        min-height: 46px;
+        padding: 0 22px;
+        font-size: 14.5px;
+      }
+      .hero-text-cta { font-size: 14px; }
+      .cross-net-pill {
+        width: 100%;
+        border-radius: 18px;
+        padding: 10px 12px;
+        font-size: 12.5px;
+        text-align: left;
+        gap: 10px;
+      }
+      .pill-arrow { display: none; }
+
+      .stage-window { border-radius: 22px; }
+      .stage-chrome {
+        padding: 10px 12px;
+        font-size: 11px;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .stage-grid { padding: 12px; gap: 14px; }
+      .phone-frame { max-width: 100%; border-radius: 34px; padding: 8px; }
+      .phone-screen { border-radius: 27px; }
+      .laptop-desktop { min-height: 250px; padding: 14px; }
+      .laptop-osd-row { grid-template-columns: minmax(0, 1fr); }
+      .laptop-taskbar { font-size: 10.5px; padding: 9px 12px; }
+
+      .section { padding: 52px 0; }
+      .section-head { margin-bottom: 28px; }
+      .section-head p { font-size: 15px; }
+      .platform-tabs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border-radius: 18px;
+        padding: 4px;
+      }
+      .plat-tab { border-radius: 12px; font-size: 13px; min-height: 40px; }
+      .plat-panel.active { padding: 20px 16px; border-radius: 22px; gap: 18px; }
+      .plat-panel h3 { font-size: 22px; }
+      .plat-panel p { font-size: 14.5px; margin-bottom: 18px; }
+      .plat-actions { flex-direction: column; width: 100%; }
+      .plat-actions a { width: 100%; justify-content: center; }
+      .plat-steps { padding: 16px; border-radius: 16px; }
+      .code-box { max-width: 100%; padding: 10px 12px; }
+      .code-box code { font-size: 11.5px; }
+
+      .bento { gap: 12px; }
+      .bento-card { padding: 22px 18px; border-radius: 20px; }
       .span-7, .span-5, .span-4, .span-6 { grid-column: span 12; }
-      .closing { padding: 30px 22px; }
-      .stage-grid { padding: 14px; gap: 16px; }
-      .stage-chrome { padding: 10px 14px; }
+      .flow-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      .flow-card { padding: 22px 18px; }
+      details.faq { padding: 18px; border-radius: 16px; }
+      .closing { padding: 26px 18px; border-radius: 22px; gap: 18px; }
+      .closing .plat-actions { width: 100%; }
+      footer { padding: 28px 0 40px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -2298,10 +2406,11 @@
         if (topbar) topbar.classList.toggle('scrolled', window.scrollY > 24);
       }, { passive: true });
 
-      // 2. Subtle Antigravity-style drifting micro-dot atmospheric canvas
+      // 2. Subtle Antigravity-style drifting micro-dot atmospheric canvas (desktop only for silky 60fps mobile scrolling)
       var canvas = document.getElementById('hero-particles');
       var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (canvas && canvas.getContext && !reduceMotion) {
+      var isTouchOrSmall = window.innerWidth <= 960 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      if (canvas && canvas.getContext && !reduceMotion && !isTouchOrSmall) {
         var ctx = canvas.getContext('2d');
         var cw = 0, ch = 0, mx = 0.5, my = 0.3;
         var dots = [];
