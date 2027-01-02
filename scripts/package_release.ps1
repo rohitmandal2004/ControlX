@@ -1,4 +1,4 @@
-﻿# Package a dead-simple, beginner-friendly shareable ControlX bundle (Windows + Android APK)
+# Package a dead-simple, beginner-friendly shareable ControlX bundle (Windows + Android APK)
 param(
     [string]$Version = "1.0.0"
 )
