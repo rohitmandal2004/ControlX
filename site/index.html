@@ -313,7 +313,7 @@
 
     .platform-strip a:hover { text-decoration: underline; }
 
-    /* Interactive Phone Demo */
+    /* Interactive Real-Screenshot Phone Explorer */
     .phone-wrap {
       display: flex;
       flex-direction: column;
@@ -323,81 +323,211 @@
 
     .phone-frame {
       width: 100%;
-      max-width: 348px;
-      background: #0c0d10;
+      max-width: 332px;
+      background: #101115;
       border-radius: 44px;
-      padding: 13px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.8);
+      padding: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 36px 90px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
 
     .phone-screen {
       background: #000000;
-      border-radius: 32px;
-      padding: 14px 14px 15px;
+      border-radius: 34px;
+      overflow: hidden;
       border: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex;
+      flex-direction: column;
       user-select: none;
       -webkit-user-select: none;
     }
 
+    .phone-notch-bar {
+      background: #0a0a0c;
+      padding: 9px 14px 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
     .phone-island {
-      width: 92px;
-      height: 22px;
-      background: #141519;
+      width: 84px;
+      height: 18px;
+      background: #17181d;
       border-radius: 999px;
-      margin: 0 auto 14px;
     }
 
     .phone-top {
+      background: #0a0a0c;
+      padding: 6px 13px 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 13px;
+      gap: 8px;
     }
 
     .phone-brand {
       display: flex;
       align-items: center;
       gap: 9px;
+      text-align: left;
+      transition: transform 90ms ease;
     }
 
+    .phone-brand:active { transform: scale(0.96); }
+
     .phone-brand img {
-      width: 36px;
-      height: 36px;
+      width: 34px;
+      height: 34px;
       border-radius: 9px;
+      display: block;
     }
 
     .phone-brand-title {
-      font-size: 15px;
+      font-size: 14.5px;
       font-weight: 700;
       letter-spacing: -0.025em;
-      line-height: 1.15;
+      line-height: 1.1;
+      color: #ffffff;
     }
 
     .phone-brand-sub {
-      font-size: 10.5px;
-      color: var(--text-3);
+      font-size: 10px;
+      color: #8e8e93;
+      margin-top: 2px;
     }
 
     .phone-status {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 4px 9px;
+      gap: 6px;
+      padding: 4px 10px;
       border-radius: 999px;
-      background: rgba(48, 209, 88, 0.15);
-      color: var(--green);
-      font-size: 11px;
+      background: rgba(48, 209, 88, 0.13);
+      border: 1px solid rgba(48, 209, 88, 0.25);
+      color: #ffffff;
+      font-size: 10.5px;
       font-weight: 600;
+      white-space: nowrap;
     }
 
-    .demo-panel { display: none; }
-    .demo-panel.active { display: block; }
+    .phone-status .lat {
+      color: #9ea4b0;
+      padding-left: 6px;
+      border-left: 1px solid rgba(255, 255, 255, 0.16);
+      font-weight: 500;
+    }
+
+    /* Fixed-Aspect Viewport matching the real 720x1254 screenshot */
+    .phone-viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 720 / 1254;
+      background: #000000;
+      overflow: hidden;
+    }
+
+    .demo-panel {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: #000000;
+    }
+
+    .demo-panel.active {
+      display: flex;
+      flex-direction: column;
+      animation: phoneFade 160ms var(--ease-out);
+    }
+
+    @keyframes phoneFade {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Real Screenshot Dashboard + Precision Interactive Hotspots */
+    .shot-stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    .shot-img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      pointer-events: none;
+    }
+
+    .shot-hotspot {
+      position: absolute;
+      border-radius: 14px;
+      border: 1.5px solid transparent;
+      background: transparent;
+      transition: border-color 140ms ease, background 140ms ease, transform 90ms ease;
+    }
+
+    .shot-hotspot:hover,
+    .shot-hotspot:focus-visible {
+      border-color: rgba(50, 197, 210, 0.65);
+      background: rgba(50, 197, 210, 0.08);
+      outline: none;
+    }
+
+    .shot-hotspot:active {
+      transform: scale(0.97);
+      background: rgba(10, 132, 255, 0.16);
+    }
+
+    /* Interactive Sub-Views */
+    .sub-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sub-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sub-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--blue);
+      padding: 4px 0;
+    }
+
+    .sub-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-2);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .m-card {
+      background: #1c1c1e;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 12px;
+    }
 
     .demo-pad {
-      height: 170px;
+      flex: 1;
+      min-height: 280px;
       border-radius: 18px;
-      background: #121419;
+      background: #121317;
       border: 1px solid rgba(255, 255, 255, 0.09);
       position: relative;
       overflow: hidden;
@@ -406,9 +536,12 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
-      margin-bottom: 10px;
       touch-action: none;
       cursor: crosshair;
+    }
+
+    .demo-pad.drag-on {
+      border-color: rgba(10, 132, 255, 0.7);
     }
 
     .demo-cursor {
@@ -418,16 +551,15 @@
       width: 38px;
       height: 38px;
       border-radius: 50%;
-      border: 1.5px solid rgba(50, 197, 210, 0.8);
-      background: rgba(50, 197, 210, 0.18);
-      transform: translate3d(130px, 66px, 0);
+      border: 1.5px solid rgba(50, 197, 210, 0.85);
+      background: rgba(50, 197, 210, 0.2);
+      transform: translate3d(120px, 110px, 0);
       pointer-events: none;
       will-change: transform;
-      transition: opacity 150ms ease;
     }
 
     .demo-pad-label {
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 500;
       color: var(--text-3);
       pointer-events: none;
@@ -438,43 +570,84 @@
 
     .demo-paddles {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-bottom: 12px;
+      grid-template-columns: 2fr 1fr 2fr;
+      gap: 6px;
     }
 
     .demo-btn {
-      background: var(--surface);
-      border: 1px solid var(--border);
+      background: #1c1c1e;
+      border: 1px solid rgba(255, 255, 255, 0.09);
       border-radius: 12px;
-      min-height: 40px;
-      font-size: 12.5px;
+      min-height: 42px;
+      font-size: 12px;
       font-weight: 600;
-      color: var(--text);
+      color: #ffffff;
       transition: background 120ms ease, transform 90ms ease;
     }
 
     .demo-btn:active {
       transform: scale(0.95);
-      background: var(--surface-3);
+      background: #2c2c2e;
+    }
+
+    .demo-btn.accent {
+      background: var(--blue);
+      border-color: transparent;
+    }
+
+    .demo-seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #1c1c1e;
+      padding: 3px;
+      border-radius: 11px;
+      gap: 3px;
+    }
+
+    .demo-seg.three { grid-template-columns: repeat(3, 1fr); }
+
+    .demo-seg button {
+      min-height: 30px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #9ea4b0;
+    }
+
+    .demo-seg button.active {
+      background: #3a3a3c;
+      color: #ffffff;
+    }
+
+    .demo-typebox {
+      background: #1c1c1e;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+      color: #ffffff;
+      min-height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
     }
 
     .demo-numpad {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 7px;
-      margin-bottom: 12px;
+      gap: 6px;
     }
 
     .demo-key {
       min-height: 44px;
       border-radius: 11px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      font-size: 16px;
+      background: #2c2c2e;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 15px;
       font-weight: 600;
-      color: var(--text);
-      transition: transform 90ms ease, background 120ms ease;
+      color: #ffffff;
+      transition: transform 90ms ease, background 100ms ease;
     }
 
     .demo-key:active {
@@ -485,28 +658,17 @@
     .demo-key.wide {
       grid-column: span 2;
       background: var(--blue);
-      font-size: 13px;
+      font-size: 12.5px;
     }
 
-    .demo-media-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px;
-      margin-bottom: 12px;
-    }
-
-    .demo-np-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 14px;
+    .demo-key.mod.active {
+      background: var(--blue);
+      color: #ffffff;
     }
 
     .demo-play-btn {
-      width: 40px;
-      height: 40px;
+      width: 48px;
+      height: 48px;
       border-radius: 50%;
       background: #ffffff;
       color: #000000;
@@ -522,7 +684,7 @@
     .demo-slider-wrap {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       font-size: 11.5px;
       color: var(--text-2);
     }
@@ -532,56 +694,178 @@
       accent-color: var(--cyan);
     }
 
-    .demo-file-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-
     .demo-file-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 12px;
-      font-size: 12px;
+      background: #262629;
+      border-radius: 11px;
+      padding: 9px 10px;
+      font-size: 11.5px;
+      gap: 8px;
     }
 
     .demo-tag {
-      padding: 3px 9px;
-      border-radius: 999px;
+      padding: 4px 10px;
+      border-radius: 9px;
       background: rgba(10, 132, 255, 0.18);
       color: var(--blue);
       font-size: 11px;
       font-weight: 600;
+      flex-shrink: 0;
     }
 
+    .demo-screen-canvas {
+      position: relative;
+      height: 175px;
+      border-radius: 14px;
+      background: linear-gradient(140deg, #0c1f3a 0%, #091324 55%, #121726 100%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .demo-screen-win {
+      position: absolute;
+      top: 18px;
+      left: 16px;
+      right: 16px;
+      bottom: 28px;
+      border-radius: 9px;
+      background: rgba(20, 22, 28, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 9px 10px;
+      pointer-events: none;
+    }
+
+    .demo-screen-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 20px;
+      background: rgba(0, 0, 0, 0.65);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .demo-screen-dot {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      background: rgba(50, 197, 210, 0.75);
+      transform: translate3d(120px, 75px, 0);
+      pointer-events: none;
+    }
+
+    .demo-laser-pad {
+      position: relative;
+      height: 120px;
+      border-radius: 14px;
+      background: #121317;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .demo-laser-dot {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ff453a;
+      box-shadow: 0 0 12px rgba(255, 69, 58, 0.85);
+      transform: translate3d(120px, 52px, 0);
+      pointer-events: none;
+    }
+
+    .demo-toggle {
+      width: 40px;
+      height: 24px;
+      border-radius: 999px;
+      background: #3a3a3c;
+      position: relative;
+      transition: background 160ms ease;
+      flex-shrink: 0;
+    }
+
+    .demo-toggle::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #ffffff;
+      transition: transform 160ms var(--ease-out);
+    }
+
+    .demo-toggle.on {
+      background: var(--green);
+    }
+
+    .demo-toggle.on::after {
+      transform: translateX(16px);
+    }
+
+    /* Authentic 6-Item Bottom Dock */
     .phone-dock {
+      background: #0d0d10;
+      border-top: 1px solid rgba(255, 255, 255, 0.09);
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 4px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
+      grid-template-columns: repeat(6, 1fr);
+      gap: 2px;
+      padding: 6px 5px 9px;
     }
 
     .dock-tab {
-      min-height: 36px;
-      border-radius: 10px;
-      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 3px 0;
+      font-size: 9px;
       font-weight: 600;
-      color: var(--text-3);
-      transition: color 130ms ease, background 130ms ease, transform 90ms ease;
+      color: #8e8e93;
+      transition: color 130ms ease, transform 90ms ease;
+    }
+
+    .dock-pill {
+      width: 34px;
+      height: 22px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 140ms ease;
     }
 
     .dock-tab.active {
-      color: var(--cyan);
-      background: rgba(50, 197, 210, 0.12);
+      color: var(--blue);
     }
 
-    .dock-tab:active { transform: scale(0.95); }
+    .dock-tab.active .dock-pill {
+      background: rgba(10, 132, 255, 0.18);
+    }
+
+    .dock-tab:active { transform: scale(0.93); }
 
     .demo-caption {
       font-size: 12px;
@@ -1080,111 +1364,325 @@
           </div>
         </div>
 
-        <!-- INTERACTIVE MINI CLICK-IT DEMO -->
+        <!-- INTERACTIVE REAL-APP CLICK-IT PHONE EXPLORER -->
         <div class="phone-wrap">
           <div class="phone-frame">
             <div class="phone-screen">
-              <div class="phone-island"></div>
+              <div class="phone-notch-bar"><div class="phone-island"></div></div>
 
               <div class="phone-top">
-                <div class="phone-brand">
+                <button type="button" class="phone-brand" id="phone-home-btn" title="Back to Controls Dashboard">
                   <img src="./icon.png" alt="Click-It" />
                   <div>
                     <div class="phone-brand-title">Click-It</div>
-                    <div class="phone-brand-sub" id="demo-host">Studio-Laptop</div>
+                    <div class="phone-brand-sub mono">LAPTOP-O4DKOAH2</div>
                   </div>
-                </div>
+                </button>
                 <div class="phone-status mono">
                   <span class="dot-live"></span>
-                  <span>3 ms</span>
+                  <span>Wi-Fi</span>
+                  <span class="lat" id="demo-latency">8ms</span>
                 </div>
               </div>
 
-              <!-- Panel 1: Live Interactive Trackpad -->
-              <div class="demo-panel active" data-panel="pad">
-                <div class="demo-pad" id="demo-pad">
-                  <div class="demo-cursor" id="demo-cursor"></div>
-                  <div class="demo-pad-label" id="demo-pad-label">Move pointer or drag finger here</div>
+              <div class="phone-viewport">
+                <!-- HOME: Real App Screenshot with Clickable Hotspots on All 8 Tiles -->
+                <div class="demo-panel active" data-panel="controls">
+                  <div class="shot-stage">
+                    <img src="./app-dashboard.webp" alt="Click-It Controls Dashboard" class="shot-img" />
+                    <button type="button" class="shot-hotspot" data-open="pad" aria-label="Open Trackpad" style="left:3.7%;top:35.8%;width:44.9%;height:16.9%;"></button>
+                    <button type="button" class="shot-hotspot" data-open="keys" aria-label="Open Keyboard & Numpad" style="left:51.3%;top:35.8%;width:44.9%;height:16.9%;"></button>
+                    <button type="button" class="shot-hotspot" data-open="media" aria-label="Open Media & Audio" style="left:3.7%;top:54.3%;width:44.9%;height:16.8%;"></button>
+                    <button type="button" class="shot-hotspot" data-open="files" aria-label="Open Clipboard & Files" style="left:51.3%;top:54.3%;width:44.9%;height:16.8%;"></button>
+                    <button type="button" class="shot-hotspot" data-open="screen" aria-label="Open Remote Screen" style="left:3.7%;top:72.7%;width:44.9%;height:16.9%;"></button>
+                    <button type="button" class="shot-hotspot" data-open="system" aria-label="Open System Controls" style="left:51.3%;top:72.7%;width:44.9%;height:16.9%;"></button>
+                    <button type="button" class="shot-hotspot" data-open="present" aria-label="Open Presentation Mode" style="left:3.7%;top:91.2%;width:44.9%;height:8.8%;"></button>
+                    <button type="button" class="shot-hotspot" data-open="settings" aria-label="Open Settings" style="left:51.3%;top:91.2%;width:44.9%;height:8.8%;"></button>
+                  </div>
                 </div>
-                <div class="demo-paddles">
-                  <button type="button" class="demo-btn" id="demo-left">Left Click</button>
-                  <button type="button" class="demo-btn" id="demo-right">Right Click</button>
-                </div>
-              </div>
 
-              <!-- Panel 2: 123 Numpad -->
-              <div class="demo-panel" data-panel="keys">
-                <div class="demo-numpad" id="demo-numpad">
-                  <button type="button" class="demo-key">7</button>
-                  <button type="button" class="demo-key">8</button>
-                  <button type="button" class="demo-key">9</button>
-                  <button type="button" class="demo-key">4</button>
-                  <button type="button" class="demo-key">5</button>
-                  <button type="button" class="demo-key">6</button>
-                  <button type="button" class="demo-key">1</button>
-                  <button type="button" class="demo-key">2</button>
-                  <button type="button" class="demo-key">3</button>
-                  <button type="button" class="demo-key">0</button>
-                  <button type="button" class="demo-key wide">Enter ↵</button>
-                </div>
-              </div>
-
-              <!-- Panel 3: Media -->
-              <div class="demo-panel" data-panel="media">
-                <div class="demo-media-card">
-                  <div class="demo-np-row">
-                    <div>
-                      <div style="font-size:13px;font-weight:600;" id="demo-track">Windows Now Playing</div>
-                      <div style="font-size:11px;color:var(--text-3);" id="demo-state">Playing · Phone Vol Keys On</div>
+                <!-- 1. TRACKPAD -->
+                <div class="demo-panel" data-panel="pad">
+                  <div class="sub-scroll">
+                    <div class="sub-head">
+                      <button type="button" class="demo-btn" id="demo-drag-btn" style="min-height:30px;padding:0 12px;border-radius:999px;font-size:11px;">Drag Mode</button>
+                      <span class="mono" style="font-size:11px;color:var(--blue);font-weight:600;">1.5x Speed</span>
                     </div>
-                    <button type="button" class="demo-play-btn" id="demo-play" aria-label="Play or pause">
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-                    </button>
+                    <div class="demo-pad" id="demo-pad">
+                      <div class="demo-cursor" id="demo-cursor"></div>
+                      <div class="demo-pad-label" id="demo-pad-label">Move pointer or drag finger · 2-finger pinch · 3-finger swipe</div>
+                    </div>
+                    <div class="demo-paddles">
+                      <button type="button" class="demo-btn" id="demo-left">Left Click</button>
+                      <button type="button" class="demo-btn" id="demo-mid" style="color:#9ea4b0;">Mid</button>
+                      <button type="button" class="demo-btn" id="demo-right">Right Click</button>
+                    </div>
                   </div>
-                  <div class="demo-slider-wrap">
-                    <span>Vol</span>
-                    <input type="range" min="0" max="100" value="68" id="demo-vol" aria-label="Volume preview" />
-                    <span class="mono" id="demo-vol-val">68%</span>
+                </div>
+
+                <!-- 2. KEYBOARD & 123 NUMPAD -->
+                <div class="demo-panel" data-panel="keys">
+                  <div class="sub-scroll">
+                    <div class="demo-seg">
+                      <button type="button" class="active" data-kb-mode="num">123 Numpad</button>
+                      <button type="button" data-kb-mode="abc">ABC Shortcuts</button>
+                    </div>
+                    <div class="demo-typebox mono">
+                      <span id="demo-typed" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Tap keys below...</span>
+                      <button type="button" id="demo-typed-clear" style="font-size:11px;color:var(--blue);font-weight:600;">Clear</button>
+                    </div>
+                    <div id="kb-num-view" class="demo-numpad">
+                      <button type="button" class="demo-key" data-k="7">7</button>
+                      <button type="button" class="demo-key" data-k="8">8</button>
+                      <button type="button" class="demo-key" data-k="9">9</button>
+                      <button type="button" class="demo-key" data-k="4">4</button>
+                      <button type="button" class="demo-key" data-k="5">5</button>
+                      <button type="button" class="demo-key" data-k="6">6</button>
+                      <button type="button" class="demo-key" data-k="1">1</button>
+                      <button type="button" class="demo-key" data-k="2">2</button>
+                      <button type="button" class="demo-key" data-k="3">3</button>
+                      <button type="button" class="demo-key" data-k="0">0</button>
+                      <button type="button" class="demo-key wide" data-k="↵">Enter ↵</button>
+                    </div>
+                    <div id="kb-abc-view" style="display:none;flex-direction:column;gap:8px;">
+                      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+                        <button type="button" class="demo-key mod" style="min-height:36px;font-size:12px;">Ctrl</button>
+                        <button type="button" class="demo-key mod" style="min-height:36px;font-size:12px;">Alt</button>
+                        <button type="button" class="demo-key mod" style="min-height:36px;font-size:12px;">Shift</button>
+                        <button type="button" class="demo-key mod" style="min-height:36px;font-size:12px;">Win</button>
+                      </div>
+                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                        <button type="button" class="demo-btn" data-k="[Copy] ">Ctrl + C</button>
+                        <button type="button" class="demo-btn" data-k="[Paste] ">Ctrl + V</button>
+                        <button type="button" class="demo-btn" data-k="[TaskView] ">Win + Tab</button>
+                        <button type="button" class="demo-btn" data-k="[Desktop] ">Win + D</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 3. MEDIA & AUDIO -->
+                <div class="demo-panel" data-panel="media">
+                  <div class="sub-scroll">
+                    <div class="m-card" style="display:flex;flex-direction:column;gap:14px;">
+                      <div style="display:flex;align-items:center;justify-content:space-between;">
+                        <span class="sub-title">Now Playing</span>
+                        <span style="font-size:10.5px;color:var(--green);font-weight:600;" id="demo-state">Playing</span>
+                      </div>
+                      <div style="background:#2c2c2e;border-radius:12px;padding:10px;">
+                        <div style="font-size:13px;font-weight:700;" id="demo-track">Midnight City</div>
+                        <div style="font-size:11px;color:#9ea4b0;" id="demo-artist">Spotify · Windows SMTC</div>
+                      </div>
+                      <div style="display:flex;align-items:center;justify-content:center;gap:18px;">
+                        <button type="button" class="demo-btn" id="demo-prev" style="width:40px;min-height:40px;border-radius:50%;">⏮</button>
+                        <button type="button" class="demo-play-btn" id="demo-play" aria-label="Play or pause">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                        </button>
+                        <button type="button" class="demo-btn" id="demo-next" style="width:40px;min-height:40px;border-radius:50%;">⏭</button>
+                      </div>
+                    </div>
+                    <div class="m-card" style="display:flex;flex-direction:column;gap:12px;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <span class="sub-title">Sound &amp; Display</span>
+                        <span style="font-size:10px;color:var(--blue);font-weight:600;">Phone Vol Keys Active</span>
+                      </div>
+                      <div class="demo-slider-wrap">
+                        <span style="width:46px;">Volume</span>
+                        <input type="range" min="0" max="100" value="68" id="demo-vol" aria-label="Volume" />
+                        <span class="mono" id="demo-vol-val" style="width:32px;text-align:right;">68%</span>
+                      </div>
+                      <div class="demo-slider-wrap">
+                        <span style="width:46px;">Bright</span>
+                        <input type="range" min="10" max="100" value="82" id="demo-bright" aria-label="Brightness" />
+                        <span class="mono" id="demo-bright-val" style="width:32px;text-align:right;">82%</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 4. CLIPBOARD & FILES -->
+                <div class="demo-panel" data-panel="files">
+                  <div class="sub-scroll">
+                    <div class="sub-head">
+                      <button type="button" class="sub-back" data-open="controls">‹ Controls</button>
+                      <span class="sub-title">Clipboard &amp; Files</span>
+                    </div>
+                    <div class="m-card" style="display:flex;flex-direction:column;gap:8px;">
+                      <div style="font-size:12px;font-weight:600;">Two-Way Clipboard</div>
+                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                        <button type="button" class="demo-btn accent" id="demo-clip-send" style="min-height:36px;font-size:11.5px;">Send &amp; Paste</button>
+                        <button type="button" class="demo-btn" id="demo-clip-get" style="min-height:36px;font-size:11.5px;">Get Laptop Clip</button>
+                      </div>
+                      <div id="demo-clip-msg" style="font-size:11px;color:var(--green);min-height:15px;">Ready to sync text &amp; OTPs</div>
+                    </div>
+                    <div class="m-card" style="display:flex;flex-direction:column;gap:8px;">
+                      <div style="font-size:12px;font-weight:600;">Get Files from Laptop</div>
+                      <div class="demo-seg three">
+                        <button type="button" class="active" data-folder="downloads">Downloads</button>
+                        <button type="button" data-folder="desktop">Desktop</button>
+                        <button type="button" data-folder="clickit">Click-It</button>
+                      </div>
+                      <div id="demo-folder-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 5. REMOTE SCREEN -->
+                <div class="demo-panel" data-panel="screen">
+                  <div class="sub-scroll">
+                    <div class="sub-head">
+                      <span class="sub-title">WebRTC Live Mirror</span>
+                      <div style="display:flex;gap:4px;">
+                        <button type="button" class="demo-btn" id="demo-q-720" style="min-height:26px;padding:0 8px;font-size:10.5px;">720p</button>
+                        <button type="button" class="demo-btn accent" id="demo-q-1080" style="min-height:26px;padding:0 8px;font-size:10.5px;">1080p</button>
+                      </div>
+                    </div>
+                    <div class="demo-screen-canvas" id="demo-screen">
+                      <div class="demo-screen-win">
+                        <div style="display:flex;gap:5px;margin-bottom:8px;">
+                          <span style="width:7px;height:7px;border-radius:50%;background:#ff453a;"></span>
+                          <span style="width:7px;height:7px;border-radius:50%;background:#ff9f0a;"></span>
+                          <span style="width:7px;height:7px;border-radius:50%;background:#30d158;"></span>
+                        </div>
+                        <div style="font-size:11px;font-weight:600;color:#e5e7eb;">Windows Desktop · Display 1</div>
+                        <div style="font-size:10px;color:#9ea4b0;margin-top:4px;" id="demo-screen-status">Tap anywhere on screen to click directly</div>
+                      </div>
+                      <div class="demo-screen-bar">
+                        <span style="width:12px;height:8px;border-radius:2px;background:#0a84ff;"></span>
+                        <span style="width:12px;height:8px;border-radius:2px;background:#32c5d2;"></span>
+                        <span style="width:12px;height:8px;border-radius:2px;background:#3a3a3c;"></span>
+                      </div>
+                      <div class="demo-screen-dot" id="demo-screen-dot"></div>
+                    </div>
+                    <div class="m-card" style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;">
+                      <span style="color:#9ea4b0;">Stream Latency</span>
+                      <span class="mono" style="color:var(--green);font-weight:600;">18 ms · 60 FPS</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 6. SYSTEM -->
+                <div class="demo-panel" data-panel="system">
+                  <div class="sub-scroll">
+                    <div class="sub-head">
+                      <button type="button" class="sub-back" data-open="controls">‹ Controls</button>
+                      <span class="sub-title">System</span>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                      <div class="m-card">
+                        <div style="font-size:10.5px;color:#9ea4b0;">CPU Load</div>
+                        <div class="mono" style="font-size:20px;font-weight:700;margin-top:4px;">12%</div>
+                      </div>
+                      <div class="m-card">
+                        <div style="font-size:10.5px;color:#9ea4b0;">Memory</div>
+                        <div class="mono" style="font-size:20px;font-weight:700;margin-top:4px;">64%</div>
+                      </div>
+                    </div>
+                    <div class="m-card" style="display:flex;flex-direction:column;gap:8px;">
+                      <span class="sub-title">Power Controls</span>
+                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                        <button type="button" class="demo-btn" data-pwr="Lock PC">Lock PC</button>
+                        <button type="button" class="demo-btn" data-pwr="Sleep" style="color:var(--blue);">Sleep</button>
+                        <button type="button" class="demo-btn" data-pwr="Restart" style="color:var(--orange);">Restart</button>
+                        <button type="button" class="demo-btn" data-pwr="Shut Down" style="color:#ff453a;">Shut Down</button>
+                      </div>
+                      <div id="demo-pwr-msg" style="font-size:11px;color:var(--cyan);min-height:15px;">Confirmation sheet protects all power actions</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 7. PRESENTATION -->
+                <div class="demo-panel" data-panel="present">
+                  <div class="sub-scroll">
+                    <div class="sub-head">
+                      <button type="button" class="sub-back" data-open="controls">‹ Controls</button>
+                      <span class="sub-title">Presentation</span>
+                    </div>
+                    <div class="m-card" style="display:flex;align-items:center;justify-content:space-between;">
+                      <div>
+                        <div style="font-size:10px;color:#9ea4b0;text-transform:uppercase;">Slide Timer</div>
+                        <div class="mono" style="font-size:20px;font-weight:700;" id="demo-timer">00:00</div>
+                      </div>
+                      <div style="display:flex;gap:6px;">
+                        <button type="button" class="demo-btn accent" id="demo-timer-btn" style="min-height:32px;padding:0 12px;border-radius:999px;">Start</button>
+                        <button type="button" class="demo-btn" id="demo-timer-rst" style="min-height:32px;padding:0 10px;border-radius:999px;">↺</button>
+                      </div>
+                    </div>
+                    <div style="text-align:center;font-size:11.5px;color:var(--cyan);font-weight:600;" id="demo-slide-num">Slide 4 / 12 · Phone Vol Keys Active</div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                      <button type="button" class="demo-btn" id="demo-slide-prev" style="min-height:66px;">‹ Previous</button>
+                      <button type="button" class="demo-btn accent" id="demo-slide-next" style="min-height:66px;">Next Slide ›</button>
+                    </div>
+                    <div class="demo-laser-pad" id="demo-laser-pad">
+                      <div class="demo-laser-dot" id="demo-laser-dot"></div>
+                      <span style="font-size:11px;color:#6c727f;pointer-events:none;">Drag to aim live laser pointer</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 8. SETTINGS -->
+                <div class="demo-panel" data-panel="settings">
+                  <div class="sub-scroll">
+                    <span class="sub-title">Cross-Network Auto-Switch</span>
+                    <div class="m-card" style="display:flex;flex-direction:column;gap:7px;">
+                      <div class="demo-file-row">
+                        <span class="mono">192.168.29.68</span>
+                        <span class="demo-tag" style="background:rgba(48,209,88,0.16);color:var(--green);">Wi-Fi Active</span>
+                      </div>
+                      <div class="demo-file-row">
+                        <span class="mono">100.88.12.34</span>
+                        <span class="demo-tag">Tailscale Backup</span>
+                      </div>
+                    </div>
+                    <span class="sub-title">Preferences</span>
+                    <div class="m-card" style="display:flex;flex-direction:column;gap:11px;">
+                      <div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;">
+                        <span>Haptic Feedback</span>
+                        <button type="button" class="demo-toggle on" aria-label="Toggle Haptic Feedback"></button>
+                      </div>
+                      <div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;">
+                        <span>Keep Screen Awake</span>
+                        <button type="button" class="demo-toggle on" aria-label="Toggle Keep Screen Awake"></button>
+                      </div>
+                      <div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;">
+                        <span>Pointer Acceleration</span>
+                        <button type="button" class="demo-toggle on" aria-label="Toggle Pointer Acceleration"></button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <!-- Panel 4: Files -->
-              <div class="demo-panel" data-panel="files">
-                <div class="demo-file-list">
-                  <div class="demo-file-row">
-                    <div>
-                      <div style="font-weight:600;">Pitch-Deck.pdf</div>
-                      <div class="mono" style="font-size:10.5px;color:var(--text-3);">Downloads · 4.2 MB</div>
-                    </div>
-                    <span class="demo-tag">Get</span>
-                  </div>
-                  <div class="demo-file-row">
-                    <div>
-                      <div style="font-weight:600;">IMG_4821.jpg</div>
-                      <div class="mono" style="font-size:10.5px;color:var(--text-3);">Sent to Laptop · 100%</div>
-                    </div>
-                    <span class="demo-tag" style="background:rgba(48,209,88,0.16);color:var(--green);">Saved</span>
-                  </div>
-                  <div class="demo-file-row">
-                    <div>
-                      <div style="font-weight:600;">Two-Way Clipboard</div>
-                      <div style="font-size:10.5px;color:var(--text-3);">Copy &amp; paste OTPs instantly</div>
-                    </div>
-                    <span class="demo-tag">Sync</span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="phone-dock" role="tablist" aria-label="Interactive remote preview">
-                <button type="button" class="dock-tab active" data-tab="pad">Trackpad</button>
-                <button type="button" class="dock-tab" data-tab="keys">Numpad</button>
-                <button type="button" class="dock-tab" data-tab="media">Media</button>
-                <button type="button" class="dock-tab" data-tab="files">Files</button>
+              <!-- Authentic 6-Item Bottom Navigation Dock -->
+              <div class="phone-dock" role="tablist" aria-label="Interactive Click-It preview">
+                <button type="button" class="dock-tab active" data-tab="controls">
+                  <span class="dock-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>
+                  <span>Controls</span>
+                </button>
+                <button type="button" class="dock-tab" data-tab="pad">
+                  <span class="dock-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 9-7 1.5L9.5 21 5 3z"/></svg></span>
+                  <span>Trackpad</span>
+                </button>
+                <button type="button" class="dock-tab" data-tab="keys">
+                  <span class="dock-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></span>
+                  <span>Keys</span>
+                </button>
+                <button type="button" class="dock-tab" data-tab="media">
+                  <span class="dock-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></span>
+                  <span>Media</span>
+                </button>
+                <button type="button" class="dock-tab" data-tab="screen">
+                  <span class="dock-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+                  <span>Screen</span>
+                </button>
+                <button type="button" class="dock-tab" data-tab="settings">
+                  <span class="dock-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+                  <span>Settings</span>
+                </button>
               </div>
             </div>
           </div>
-          <div class="demo-caption">Interactive preview — try dragging the trackpad or switching tabs.</div>
+          <div class="demo-caption">Real Click-It app — tap any tile on the screen to explore all 8 features.</div>
         </div>
       </section>
 
@@ -1524,22 +2022,48 @@
         }
       }
 
-      // 2. Interactive Phone Remote Preview
+      // 2. Interactive 8-Feature Phone Explorer
+      function openPhonePanel(panelId) {
+        document.querySelectorAll('.demo-panel').forEach(function (p) {
+          p.classList.toggle('active', p.getAttribute('data-panel') === panelId);
+        });
+        document.querySelectorAll('.dock-tab').forEach(function (b) {
+          var tabId = b.getAttribute('data-tab');
+          var isMatch = tabId === panelId || (tabId === 'controls' && ['files', 'system', 'present'].indexOf(panelId) !== -1);
+          b.classList.toggle('active', isMatch);
+        });
+      }
+
       document.querySelectorAll('.dock-tab').forEach(function (tab) {
         tab.addEventListener('click', function () {
-          var target = tab.getAttribute('data-tab');
-          document.querySelectorAll('.dock-tab').forEach(function (b) {
-            b.classList.toggle('active', b === tab);
-          });
-          document.querySelectorAll('.demo-panel').forEach(function (p) {
-            p.classList.toggle('active', p.getAttribute('data-panel') === target);
-          });
+          openPhonePanel(tab.getAttribute('data-tab'));
         });
       });
 
+      document.querySelectorAll('[data-open]').forEach(function (el) {
+        el.addEventListener('click', function () {
+          openPhonePanel(el.getAttribute('data-open'));
+        });
+      });
+
+      var homeBtn = document.getElementById('phone-home-btn');
+      if (homeBtn) homeBtn.addEventListener('click', function () { openPhonePanel('controls'); });
+
+      // Trackpad
       var pad = document.getElementById('demo-pad');
       var cursor = document.getElementById('demo-cursor');
       var padLabel = document.getElementById('demo-pad-label');
+      var dragBtn = document.getElementById('demo-drag-btn');
+      var dragOn = false;
+      if (dragBtn && pad) {
+        dragBtn.addEventListener('click', function () {
+          dragOn = !dragOn;
+          dragBtn.classList.toggle('accent', dragOn);
+          dragBtn.textContent = dragOn ? 'Drag Locked' : 'Drag Mode';
+          pad.classList.toggle('drag-on', dragOn);
+          if (padLabel) padLabel.textContent = dragOn ? 'Drag locked — slide to move window' : 'Drag released';
+        });
+      }
       if (pad && cursor) {
         function moveCursor(clientX, clientY) {
           var r = pad.getBoundingClientRect();
@@ -1549,37 +2073,188 @@
         }
         pad.addEventListener('pointermove', function (e) {
           moveCursor(e.clientX, e.clientY);
-          if (padLabel) padLabel.textContent = 'Tracking cursor live · 60 fps';
+          if (padLabel) padLabel.textContent = dragOn ? 'Dragging selection · 60 fps' : 'Tracking cursor live · 60 fps';
         });
         pad.addEventListener('pointerdown', function (e) {
           moveCursor(e.clientX, e.clientY);
-          if (padLabel) padLabel.textContent = 'Tap click · 2-finger scroll & pinch';
+          if (padLabel) padLabel.textContent = 'Tap click · 2-finger pinch & 3-finger swipe';
         });
       }
-
       var leftBtn = document.getElementById('demo-left');
+      var midBtn = document.getElementById('demo-mid');
       var rightBtn = document.getElementById('demo-right');
       if (leftBtn && padLabel) leftBtn.addEventListener('click', function () { padLabel.textContent = 'Left click sent'; });
+      if (midBtn && padLabel) midBtn.addEventListener('click', function () { padLabel.textContent = 'Middle click sent'; });
       if (rightBtn && padLabel) rightBtn.addEventListener('click', function () { padLabel.textContent = 'Right click sent'; });
 
+      // Keyboard & 123 Numpad
+      var typedEl = document.getElementById('demo-typed');
+      var typedStr = '';
+      document.querySelectorAll('[data-kb-mode]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var m = b.getAttribute('data-kb-mode');
+          document.querySelectorAll('[data-kb-mode]').forEach(function (x) { x.classList.toggle('active', x === b); });
+          var numV = document.getElementById('kb-num-view');
+          var abcV = document.getElementById('kb-abc-view');
+          if (numV) numV.style.display = m === 'num' ? 'grid' : 'none';
+          if (abcV) abcV.style.display = m === 'abc' ? 'flex' : 'none';
+        });
+      });
+      document.querySelectorAll('[data-k]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var ch = btn.getAttribute('data-k') || '';
+          typedStr = (typedStr + ch).slice(-22);
+          if (typedEl) typedEl.textContent = typedStr || 'Tap keys below...';
+        });
+      });
+      var clearTyped = document.getElementById('demo-typed-clear');
+      if (clearTyped && typedEl) clearTyped.addEventListener('click', function () { typedStr = ''; typedEl.textContent = 'Tap keys below...'; });
+      document.querySelectorAll('.demo-key.mod').forEach(function (m) {
+        m.addEventListener('click', function () { m.classList.toggle('active'); });
+      });
+
+      // Media
+      var tracks = [
+        { t: 'Midnight City', a: 'Spotify · Windows SMTC' },
+        { t: 'Lo-Fi Study Beats', a: 'YouTube Music · Chrome' },
+        { t: 'Product Launch Keynote', a: 'VLC Media Player' }
+      ];
+      var trackIdx = 0;
       var playBtn = document.getElementById('demo-play');
       var demoState = document.getElementById('demo-state');
+      var demoTrack = document.getElementById('demo-track');
+      var demoArtist = document.getElementById('demo-artist');
       var playing = true;
+      function renderTrack() {
+        if (demoTrack) demoTrack.textContent = tracks[trackIdx].t;
+        if (demoArtist) demoArtist.textContent = tracks[trackIdx].a;
+      }
+      var prevTr = document.getElementById('demo-prev');
+      var nextTr = document.getElementById('demo-next');
+      if (prevTr) prevTr.addEventListener('click', function () { trackIdx = (trackIdx + tracks.length - 1) % tracks.length; renderTrack(); });
+      if (nextTr) nextTr.addEventListener('click', function () { trackIdx = (trackIdx + 1) % tracks.length; renderTrack(); });
       if (playBtn && demoState) {
         playBtn.addEventListener('click', function () {
           playing = !playing;
-          demoState.textContent = playing ? 'Playing · Phone Vol Keys On' : 'Paused · Phone Vol Keys On';
+          demoState.textContent = playing ? 'Playing' : 'Paused';
           playBtn.innerHTML = playing
-            ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
-            : '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+            ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
+            : '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+        });
+      }
+      var vol = document.getElementById('demo-vol');
+      var volVal = document.getElementById('demo-vol-val');
+      if (vol && volVal) vol.addEventListener('input', function () { volVal.textContent = vol.value + '%'; });
+      var bright = document.getElementById('demo-bright');
+      var brightVal = document.getElementById('demo-bright-val');
+      if (bright && brightVal) bright.addEventListener('input', function () { brightVal.textContent = bright.value + '%'; });
+
+      // Clipboard & Files
+      var clipMsg = document.getElementById('demo-clip-msg');
+      var clipSend = document.getElementById('demo-clip-send');
+      var clipGet = document.getElementById('demo-clip-get');
+      if (clipSend && clipMsg) clipSend.addEventListener('click', function () { clipMsg.textContent = 'Sent & pasted on LAPTOP-O4DKOAH2'; });
+      if (clipGet && clipMsg) clipGet.addEventListener('click', function () { clipMsg.textContent = 'Copied laptop clipboard to phone'; });
+
+      var folderData = {
+        downloads: [{ n: 'Pitch-Deck.pdf', s: '4.2 MB' }, { n: 'Invoice-2027.pdf', s: '312 KB' }],
+        desktop: [{ n: 'Project-Notes.txt', s: '18 KB' }, { n: 'Screenshot_01.png', s: '1.8 MB' }],
+        clickit: [{ n: 'IMG_4821.jpg', s: '3.4 MB' }, { n: 'Demo-Clip.mp4', s: '14.1 MB' }]
+      };
+      var folderList = document.getElementById('demo-folder-list');
+      function renderFolder(key) {
+        if (!folderList) return;
+        folderList.innerHTML = '';
+        (folderData[key] || []).forEach(function (f) {
+          var row = document.createElement('div');
+          row.className = 'demo-file-row';
+          row.innerHTML = '<div><div style="font-weight:600;">' + f.n + '</div><div class="mono" style="font-size:10px;color:#8e8e93;">' + f.s + '</div></div>';
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'demo-tag';
+          btn.textContent = 'Get';
+          btn.addEventListener('click', function () { btn.textContent = 'Saved ✓'; btn.style.color = '#30d158'; btn.style.background = 'rgba(48,209,88,0.16)'; });
+          row.appendChild(btn);
+          folderList.appendChild(row);
+        });
+      }
+      renderFolder('downloads');
+      document.querySelectorAll('[data-folder]').forEach(function (fb) {
+        fb.addEventListener('click', function () {
+          document.querySelectorAll('[data-folder]').forEach(function (x) { x.classList.toggle('active', x === fb); });
+          renderFolder(fb.getAttribute('data-folder'));
+        });
+      });
+
+      // Remote Screen
+      var scr = document.getElementById('demo-screen');
+      var scrDot = document.getElementById('demo-screen-dot');
+      var scrSt = document.getElementById('demo-screen-status');
+      if (scr && scrDot) {
+        scr.addEventListener('pointerdown', function (e) {
+          var r = scr.getBoundingClientRect();
+          var x = Math.max(7, Math.min(r.width - 7, e.clientX - r.left));
+          var y = Math.max(7, Math.min(r.height - 7, e.clientY - r.top));
+          scrDot.style.transform = 'translate3d(' + (x - 7) + 'px,' + (y - 7) + 'px,0)';
+          if (scrSt) scrSt.textContent = 'Clicked at (' + Math.round((x / r.width) * 1920) + ', ' + Math.round((y / r.height) * 1080) + ')';
+        });
+      }
+      var q720 = document.getElementById('demo-q-720');
+      var q1080 = document.getElementById('demo-q-1080');
+      if (q720 && q1080) {
+        q720.addEventListener('click', function () { q720.classList.add('accent'); q1080.classList.remove('accent'); });
+        q1080.addEventListener('click', function () { q1080.classList.add('accent'); q720.classList.remove('accent'); });
+      }
+
+      // System Power
+      var pwrMsg = document.getElementById('demo-pwr-msg');
+      document.querySelectorAll('[data-pwr]').forEach(function (pb) {
+        pb.addEventListener('click', function () {
+          if (pwrMsg) pwrMsg.textContent = 'Confirm "' + pb.getAttribute('data-pwr') + '" sheet ready (safe preview)';
+        });
+      });
+
+      // Presentation Timer, Slides & Laser
+      var slideN = 4;
+      var slideLbl = document.getElementById('demo-slide-num');
+      var sPrev = document.getElementById('demo-slide-prev');
+      var sNext = document.getElementById('demo-slide-next');
+      function renderSlide() { if (slideLbl) slideLbl.textContent = 'Slide ' + slideN + ' / 12 · Phone Vol Keys Active'; }
+      if (sPrev) sPrev.addEventListener('click', function () { slideN = Math.max(1, slideN - 1); renderSlide(); });
+      if (sNext) sNext.addEventListener('click', function () { slideN = Math.min(12, slideN + 1); renderSlide(); });
+
+      var tSec = 0, tInt = null;
+      var tDisp = document.getElementById('demo-timer');
+      var tBtn = document.getElementById('demo-timer-btn');
+      var tRst = document.getElementById('demo-timer-rst');
+      function renderTimer() {
+        var m = String(Math.floor(tSec / 60)).padStart(2, '0');
+        var s = String(tSec % 60).padStart(2, '0');
+        if (tDisp) tDisp.textContent = m + ':' + s;
+      }
+      if (tBtn) {
+        tBtn.addEventListener('click', function () {
+          if (tInt) { clearInterval(tInt); tInt = null; tBtn.textContent = 'Start'; }
+          else { tInt = setInterval(function () { tSec += 1; renderTimer(); }, 1000); tBtn.textContent = 'Pause'; }
+        });
+      }
+      if (tRst) tRst.addEventListener('click', function () { if (tInt) { clearInterval(tInt); tInt = null; } tSec = 0; renderTimer(); if (tBtn) tBtn.textContent = 'Start'; });
+
+      var lPad = document.getElementById('demo-laser-pad');
+      var lDot = document.getElementById('demo-laser-dot');
+      if (lPad && lDot) {
+        lPad.addEventListener('pointermove', function (e) {
+          var r = lPad.getBoundingClientRect();
+          var x = Math.max(8, Math.min(r.width - 8, e.clientX - r.left));
+          var y = Math.max(8, Math.min(r.height - 8, e.clientY - r.top));
+          lDot.style.transform = 'translate3d(' + (x - 8) + 'px,' + (y - 8) + 'px,0)';
         });
       }
 
-      var vol = document.getElementById('demo-vol');
-      var volVal = document.getElementById('demo-vol-val');
-      if (vol && volVal) {
-        vol.addEventListener('input', function () { volVal.textContent = vol.value + '%'; });
-      }
+      // Settings Toggles
+      document.querySelectorAll('.demo-toggle').forEach(function (tg) {
+        tg.addEventListener('click', function () { tg.classList.toggle('on'); });
+      });
 
       var copyMac = document.getElementById('copy-mac');
       var macCmd = document.getElementById('mac-cmd');
