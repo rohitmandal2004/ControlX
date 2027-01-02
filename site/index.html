@@ -185,49 +185,104 @@
       gap: 10px;
     }
 
+    /* Unified Liquid-Glass Glassmorphism Pill Buttons (100% Static — Zero Bounce) */
+    .btn-ico {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+
+    .btn-star-ico {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      color: #b45309;
+      transition: color 140ms ease;
+    }
+
+    .star-divider {
+      width: 1px;
+      height: 14px;
+      background: rgba(20, 19, 17, 0.14);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+
+    .star-count {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-2);
+    }
+
     .pill-outline {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      min-height: 40px;
+      justify-content: center;
+      gap: 8px;
+      min-height: 42px;
       padding: 0 18px;
       border-radius: 999px;
-      background: rgba(255, 253, 248, 0.66);
-      border: 1px solid rgba(20, 19, 17, 0.16);
+      background: linear-gradient(180deg, rgba(255, 254, 251, 0.78) 0%, rgba(244, 239, 230, 0.56) 100%);
+      backdrop-filter: blur(12px) saturate(145%);
+      -webkit-backdrop-filter: blur(12px) saturate(145%);
+      border: 1px solid rgba(255, 255, 255, 0.90);
+      box-shadow:
+        0 6px 18px rgba(32, 26, 18, 0.08),
+        0 0 0 1px rgba(20, 19, 17, 0.10),
+        inset 0 1px 0 rgba(255, 255, 255, 0.96),
+        inset 0 -1px 0 rgba(20, 19, 17, 0.05);
       font-size: 14px;
-      font-weight: 500;
+      font-weight: 600;
       color: var(--ink);
-      transition: background 140ms ease, border-color 140ms ease, transform 100ms ease;
+      transition: background 140ms ease, box-shadow 140ms ease;
     }
 
     .pill-outline:hover {
-      background: #fffdf9;
-      border-color: rgba(20, 19, 17, 0.34);
+      background: linear-gradient(180deg, rgba(255, 255, 253, 0.94) 0%, rgba(248, 244, 236, 0.78) 100%);
+      box-shadow:
+        0 8px 22px rgba(32, 26, 18, 0.11),
+        0 0 0 1px rgba(20, 19, 17, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 1),
+        inset 0 -1px 0 rgba(20, 19, 17, 0.06);
     }
 
-    .pill-outline:active { transform: scale(0.97); }
+    .pill-outline:hover .btn-star-ico {
+      color: #d97706;
+    }
 
     .pill-dark {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
-      min-height: 40px;
-      padding: 0 20px;
+      gap: 9px;
+      min-height: 42px;
+      padding: 0 22px;
       border-radius: 999px;
-      background: var(--ink);
+      background: linear-gradient(180deg, rgba(46, 43, 39, 0.88) 0%, rgba(18, 17, 15, 0.95) 100%);
+      backdrop-filter: blur(12px) saturate(140%);
+      -webkit-backdrop-filter: blur(12px) saturate(140%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow:
+        0 10px 24px rgba(20, 18, 14, 0.22),
+        0 2px 6px rgba(20, 18, 14, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.28),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.42);
       color: #fffdf9;
       font-size: 14px;
       font-weight: 600;
-      transition: background 140ms ease, transform 100ms ease, box-shadow 140ms ease;
+      transition: background 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
     }
 
     .pill-dark:hover {
-      background: #282521;
-      box-shadow: 0 10px 26px rgba(20, 19, 17, 0.2);
+      background: linear-gradient(180deg, rgba(58, 54, 49, 0.92) 0%, rgba(24, 22, 19, 0.97) 100%);
+      border-color: rgba(255, 255, 255, 0.28);
+      box-shadow:
+        0 12px 28px rgba(20, 18, 14, 0.28),
+        0 2px 8px rgba(20, 18, 14, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.36),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.45);
     }
-
-    .pill-dark:active { transform: scale(0.97); }
 
     /* Sunlit Dappled Light Architectural Wall Backdrop */
     .hero-shell {
@@ -408,29 +463,16 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: center;
-      gap: 18px;
+      gap: 12px;
       margin-bottom: 24px;
     }
 
-    .hero-actions .pill-dark {
+    .hero-actions .pill-dark,
+    .hero-actions .pill-outline {
       min-height: 48px;
-      padding: 0 26px;
-      font-size: 15px;
+      padding: 0 22px;
+      font-size: 14.5px;
     }
-
-    .hero-text-cta {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 15px;
-      font-weight: 500;
-      color: var(--ink);
-      padding: 8px 6px;
-      transition: opacity 140ms ease, transform 100ms ease;
-    }
-
-    .hero-text-cta:hover { opacity: 0.7; }
-    .hero-text-cta:active { transform: scale(0.97); }
 
     .cross-net-pill {
       display: inline-flex;
@@ -1385,36 +1427,45 @@
       color: var(--ink-2);
     }
 
-    /* Platform Switcher (Light Editorial) */
+    /* Platform Switcher (Glassmorphism Pill Track) */
     .platform-tabs {
       display: inline-grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 4px;
+      gap: 5px;
       padding: 5px;
       border-radius: 999px;
-      background: var(--surface);
-      border: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(255, 254, 251, 0.78) 0%, rgba(240, 235, 225, 0.65) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 6px 18px rgba(32, 26, 18, 0.06), 0 0 0 1px rgba(20, 19, 17, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
       margin-bottom: 24px;
       width: 100%;
-      max-width: 620px;
+      max-width: 660px;
     }
 
     .plat-tab {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
       min-height: 42px;
       padding: 0 14px;
       border-radius: 999px;
       font-size: 14px;
       font-weight: 600;
       color: var(--ink-2);
-      transition: background 140ms ease, color 140ms ease, transform 90ms ease;
+      transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+    }
+
+    .plat-tab:hover:not(.active) {
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.55);
     }
 
     .plat-tab.active {
-      background: var(--ink);
-      color: #ffffff;
+      background: linear-gradient(180deg, rgba(46, 43, 39, 0.90) 0%, rgba(18, 17, 15, 0.96) 100%);
+      color: #fffdf9;
+      box-shadow: 0 4px 12px rgba(20, 18, 14, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.24);
     }
-
-    .plat-tab:active { transform: scale(0.97); }
 
     .plat-panel {
       display: none;
@@ -1507,9 +1558,11 @@
     .code-box code { font-size: 12.5px; white-space: nowrap; }
 
     .copy-btn {
-      padding: 6px 12px;
+      padding: 6px 14px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.12);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.08) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
       color: #ffffff;
       font-size: 12px;
       font-weight: 600;
@@ -1725,9 +1778,10 @@
       .brand { gap: 9px; }
       .brand img { width: 36px; height: 36px; border-radius: 10px; }
       .brand-name { font-size: 22px; }
-      .nav-right { gap: 6px; flex-shrink: 0; }
-      .pill-dark { min-height: 36px; padding: 0 15px; font-size: 13px; }
-      .pill-outline.hide-xs { display: none; }
+      .nav-right { gap: 7px; flex-shrink: 0; }
+      .pill-dark { min-height: 36px; padding: 0 14px; font-size: 13px; gap: 6px; }
+      .pill-outline { min-height: 36px; padding: 0 12px; font-size: 12.5px; gap: 6px; }
+      .hide-xs-txt { display: none; }
 
       .container { padding: 0 14px; }
       .hero-shell {
@@ -1754,12 +1808,12 @@
         gap: 10px;
         margin-bottom: 18px;
       }
-      .hero-actions .pill-dark {
-        min-height: 46px;
-        padding: 0 22px;
-        font-size: 14.5px;
+      .hero-actions .pill-dark,
+      .hero-actions .pill-outline {
+        min-height: 44px;
+        padding: 0 18px;
+        font-size: 14px;
       }
-      .hero-text-cta { font-size: 14px; }
       .cross-net-pill {
         width: 100%;
         border-radius: 18px;
@@ -1841,13 +1895,16 @@
       </div>
 
       <div class="nav-right">
-        <a href="https://github.com/rohitmandal2004/ControlX" target="_blank" rel="noopener" class="pill-outline hide-xs">
-          <span>GitHub</span>
-          <span aria-hidden="true">↗</span>
+        <a href="https://github.com/rohitmandal2004/ControlX" target="_blank" rel="noopener" class="pill-outline" title="Star Click-It on GitHub">
+          <svg class="btn-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.98 10.98 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          <svg class="btn-star-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.25l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.15l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.25z"/></svg>
+          <span class="hide-xs-txt">Star</span>
+          <span class="star-divider"></span>
+          <span class="star-count mono" data-gh-stars>—</span>
         </a>
         <a href="#download" class="pill-dark">
+          <img src="./icon.png?v=2" alt="" class="btn-ico" style="border-radius:4px;" />
           <span>Download</span>
-          <span aria-hidden="true">↓</span>
         </a>
       </div>
     </div>
@@ -1885,12 +1942,23 @@
 
             <div class="hero-actions" data-enter="3">
               <a id="hero-primary-btn" class="pill-dark" href="https://github.com/rohitmandal2004/ControlX/releases/latest/download/Click-It-Setup.exe">
-                <span id="hero-primary-label">Download</span>
-                <span aria-hidden="true">↓</span>
+                <span id="hero-primary-icon" style="display:inline-flex;align-items:center;">
+                  <svg class="btn-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 3.5l8.8-1.2v8.6H2V3.5zm9.9-1.4L22 .7v10.2H11.9V2.1zM2 12.1h8.8v8.6L2 19.5v-7.4zm9.9 0H22v10.2l-10.1-1.4v-8.8z"/></svg>
+                </span>
+                <span id="hero-primary-label">Download for Windows</span>
               </a>
-              <a id="hero-secondary-btn" class="hero-text-cta" href="https://github.com/rohitmandal2004/ControlX/releases/latest/download/Click-It.apk">
-                <span>Get Android APK</span>
-                <span aria-hidden="true">↗</span>
+              <a id="hero-secondary-btn" class="pill-outline" href="https://github.com/rohitmandal2004/ControlX/releases/latest/download/Click-It.apk">
+                <span id="hero-secondary-icon" style="display:inline-flex;align-items:center;">
+                  <svg class="btn-ico" viewBox="0 0 24 24" fill="#1e8e3e" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.44.44 0 0 0-.16-.6.44.44 0 0 0-.6.16L16.82 9.1A11.35 11.35 0 0 0 12 8.05c-1.72 0-3.35.38-4.82 1.05L5.32 5.86a.44.44 0 0 0-.6-.16.44.44 0 0 0-.16.6L6.4 9.48C3.3 11.18 1.24 14.3 1 18h22c-.24-3.7-2.3-6.82-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
+                </span>
+                <span id="hero-secondary-label">Get Android APK</span>
+              </a>
+              <a class="pill-outline" href="https://github.com/rohitmandal2004/ControlX" target="_blank" rel="noopener">
+                <svg class="btn-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.98 10.98 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+                <svg class="btn-star-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.25l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.15l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.25z"/></svg>
+                <span>Star Repo</span>
+                <span class="star-divider"></span>
+                <span class="star-count mono" data-gh-stars>—</span>
               </a>
             </div>
 
@@ -2393,10 +2461,22 @@
         </div>
 
         <div class="platform-tabs" role="tablist" aria-label="Choose your platform">
-          <button type="button" class="plat-tab active" data-plat="windows">Windows</button>
-          <button type="button" class="plat-tab" data-plat="android">Android</button>
-          <button type="button" class="plat-tab" data-plat="ios">iPhone / iPad</button>
-          <button type="button" class="plat-tab" data-plat="macos">macOS</button>
+          <button type="button" class="plat-tab active" data-plat="windows">
+            <svg class="btn-ico" style="width:14px;height:14px;" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 3.5l8.8-1.2v8.6H2V3.5zm9.9-1.4L22 .7v10.2H11.9V2.1zM2 12.1h8.8v8.6L2 19.5v-7.4zm9.9 0H22v10.2l-10.1-1.4v-8.8z"/></svg>
+            <span>Windows</span>
+          </button>
+          <button type="button" class="plat-tab" data-plat="android">
+            <svg class="btn-ico" style="width:15px;height:15px;" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.44.44 0 0 0-.16-.6.44.44 0 0 0-.6.16L16.82 9.1A11.35 11.35 0 0 0 12 8.05c-1.72 0-3.35.38-4.82 1.05L5.32 5.86a.44.44 0 0 0-.6-.16.44.44 0 0 0-.16.6L6.4 9.48C3.3 11.18 1.24 14.3 1 18h22c-.24-3.7-2.3-6.82-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
+            <span>Android</span>
+          </button>
+          <button type="button" class="plat-tab" data-plat="ios">
+            <svg class="btn-ico" style="width:15px;height:15px;" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.37 12.63c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.19-1.72-1.35-.14-2.65.8-3.34.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.19-1.54 2.67-.39 6.63 1.1 8.8.73 1.06 1.6 2.25 2.75 2.21 1.1-.04 1.52-.71 2.85-.71 1.33 0 1.71.71 2.87.69 1.19-.02 1.94-1.08 2.66-2.14.84-1.23 1.19-2.42 1.21-2.48-.03-.01-2.28-.88-2.3-3.57zM14.18 6.17c.61-.74 1.02-1.77.91-2.8-.88.04-1.95.59-2.58 1.33-.56.65-1.05 1.7-.92 2.71.98.08 1.98-.5 2.59-1.24z"/></svg>
+            <span>iPhone / iPad</span>
+          </button>
+          <button type="button" class="plat-tab" data-plat="macos">
+            <svg class="btn-ico" style="width:15px;height:15px;" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.37 12.63c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.19-1.72-1.35-.14-2.65.8-3.34.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.19-1.54 2.67-.39 6.63 1.1 8.8.73 1.06 1.6 2.25 2.75 2.21 1.1-.04 1.52-.71 2.85-.71 1.33 0 1.71.71 2.87.69 1.19-.02 1.94-1.08 2.66-2.14.84-1.23 1.19-2.42 1.21-2.48-.03-.01-2.28-.88-2.3-3.57zM14.18 6.17c.61-.74 1.02-1.77.91-2.8-.88.04-1.95.59-2.58 1.33-.56.65-1.05 1.7-.92 2.71.98.08 1.98-.5 2.59-1.24z"/></svg>
+            <span>macOS</span>
+          </button>
         </div>
 
         <div class="plat-panel active" data-plat-panel="windows">
@@ -2406,10 +2486,12 @@
             <p>Single-file multi-user installer that configures Wi-Fi firewall access automatically, runs quietly in your system tray, and displays your private QR Pairing Hub.</p>
             <div class="plat-actions">
               <a class="pill-dark" href="https://github.com/rohitmandal2004/ControlX/releases/latest/download/Click-It-Setup.exe" style="min-height:46px;padding:0 24px;">
+                <svg class="btn-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 3.5l8.8-1.2v8.6H2V3.5zm9.9-1.4L22 .7v10.2H11.9V2.1zM2 12.1h8.8v8.6L2 19.5v-7.4zm9.9 0H22v10.2l-10.1-1.4v-8.8z"/></svg>
                 <span>Download Click-It-Setup.exe</span>
                 <span class="mono" id="win-size" style="opacity:0.75;font-size:12px;">↓</span>
               </a>
               <a class="pill-outline" href="https://github.com/rohitmandal2004/ControlX/releases/latest" style="min-height:46px;">
+                <svg class="btn-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.98 10.98 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
                 <span>Portable ZIP</span>
               </a>
             </div>
@@ -2428,6 +2510,7 @@
             <p>Native Android app with built-in QR camera scanner, automatic LAN discovery, physical Volume buttons as a hardware remote, screen keep-awake, and native Downloads saving.</p>
             <div class="plat-actions">
               <a class="pill-dark" href="https://github.com/rohitmandal2004/ControlX/releases/latest/download/Click-It.apk" style="min-height:46px;padding:0 24px;">
+                <svg class="btn-ico" viewBox="0 0 24 24" fill="#3ddc84" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.44.44 0 0 0-.16-.6.44.44 0 0 0-.6.16L16.82 9.1A11.35 11.35 0 0 0 12 8.05c-1.72 0-3.35.38-4.82 1.05L5.32 5.86a.44.44 0 0 0-.6-.16.44.44 0 0 0-.16.6L6.4 9.48C3.3 11.18 1.24 14.3 1 18h22c-.24-3.7-2.3-6.82-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
                 <span>Download Click-It.apk</span>
                 <span class="mono" id="apk-size" style="opacity:0.75;font-size:12px;">↓</span>
               </a>
@@ -2446,7 +2529,10 @@
             <h3>Click-It on iPhone &amp; iPad</h3>
             <p>No App Store download or sideloading needed. Your laptop serves Click-It directly over Wi-Fi — pin it to your Home Screen in seconds for a full-screen remote.</p>
             <div class="plat-actions">
-              <a class="pill-outline" href="#setup" style="min-height:46px;"><span>See 3-Step Pairing</span></a>
+              <a class="pill-outline" href="#setup" style="min-height:46px;">
+                <svg class="btn-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.37 12.63c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.19-1.72-1.35-.14-2.65.8-3.34.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.19-1.54 2.67-.39 6.63 1.1 8.8.73 1.06 1.6 2.25 2.75 2.21 1.1-.04 1.52-.71 2.85-.71 1.33 0 1.71.71 2.87.69 1.19-.02 1.94-1.08 2.66-2.14.84-1.23 1.19-2.42 1.21-2.48-.03-.01-2.28-.88-2.3-3.57zM14.18 6.17c.61-.74 1.02-1.77.91-2.8-.88.04-1.95.59-2.58 1.33-.56.65-1.05 1.7-.92 2.71.98.08 1.98-.5 2.59-1.24z"/></svg>
+                <span>See 3-Step Pairing</span>
+              </a>
             </div>
           </div>
           <ol class="plat-steps">
@@ -2463,10 +2549,12 @@
             <p>Install Click-It on your MacBook or iMac to control it remotely from your iPhone (iOS) or Android phone — native CoreGraphics trackpad, keyboard &amp; 123 numpad, macOS volume &amp; Music/Spotify control, clipboard, file transfer, and live screen view.</p>
             <div class="plat-actions" style="margin-bottom: 16px;">
               <a class="pill-dark" href="https://github.com/rohitmandal2004/ControlX/releases/latest/download/Click-It-macOS.zip" style="min-height:46px;padding:0 24px;">
+                <svg class="btn-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.37 12.63c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.19-1.72-1.35-.14-2.65.8-3.34.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.19-1.54 2.67-.39 6.63 1.1 8.8.73 1.06 1.6 2.25 2.75 2.21 1.1-.04 1.52-.71 2.85-.71 1.33 0 1.71.71 2.87.69 1.19-.02 1.94-1.08 2.66-2.14.84-1.23 1.19-2.42 1.21-2.48-.03-.01-2.28-.88-2.3-3.57zM14.18 6.17c.61-.74 1.02-1.77.91-2.8-.88.04-1.95.59-2.58 1.33-.56.65-1.05 1.7-.92 2.71.98.08 1.98-.5 2.59-1.24z"/></svg>
                 <span>Download Click-It-macOS.zip</span>
                 <span class="mono" id="mac-size" style="opacity:0.75;font-size:12px;">↓</span>
               </a>
               <a class="pill-outline" href="https://github.com/rohitmandal2004/ControlX/blob/main/docs/SETUP.md" target="_blank" rel="noopener" style="min-height:46px;">
+                <svg class="btn-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.98 10.98 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
                 <span>macOS Guide ↗</span>
               </a>
             </div>
@@ -2645,8 +2733,19 @@
             <p>Free, open source, and ready in under a minute. Download Click-It for Windows and Android from GitHub Releases.</p>
           </div>
           <div class="plat-actions">
-            <a class="pill-dark" href="https://github.com/rohitmandal2004/ControlX/releases/latest/download/Click-It-Setup.exe" style="min-height:48px;padding:0 24px;">Download for Windows ↓</a>
-            <a class="pill-outline" href="https://github.com/rohitmandal2004/ControlX/releases/latest/download/Click-It.apk" style="min-height:48px;">Android APK ↗</a>
+            <a class="pill-dark" href="https://github.com/rohitmandal2004/ControlX/releases/latest/download/Click-It-Setup.exe" style="min-height:48px;padding:0 24px;">
+              <svg class="btn-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 3.5l8.8-1.2v8.6H2V3.5zm9.9-1.4L22 .7v10.2H11.9V2.1zM2 12.1h8.8v8.6L2 19.5v-7.4zm9.9 0H22v10.2l-10.1-1.4v-8.8z"/></svg>
+              <span>Download for Windows</span>
+            </a>
+            <a class="pill-outline" href="https://github.com/rohitmandal2004/ControlX/releases/latest/download/Click-It.apk" style="min-height:48px;">
+              <svg class="btn-ico" viewBox="0 0 24 24" fill="#1e8e3e" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.44.44 0 0 0-.16-.6.44.44 0 0 0-.6.16L16.82 9.1A11.35 11.35 0 0 0 12 8.05c-1.72 0-3.35.38-4.82 1.05L5.32 5.86a.44.44 0 0 0-.6-.16.44.44 0 0 0-.16.6L6.4 9.48C3.3 11.18 1.24 14.3 1 18h22c-.24-3.7-2.3-6.82-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
+              <span>Android APK</span>
+            </a>
+            <a class="pill-outline" href="https://github.com/rohitmandal2004/ControlX" target="_blank" rel="noopener" style="min-height:48px;">
+              <svg class="btn-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.98 10.98 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+              <svg class="btn-star-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.25l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.15l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.25z"/></svg>
+              <span>Star on GitHub</span>
+            </a>
           </div>
         </div>
       </div>
@@ -2959,22 +3058,33 @@
       });
       selectPlatform(detected);
 
+      var winSvg = '<svg class="btn-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 3.5l8.8-1.2v8.6H2V3.5zm9.9-1.4L22 .7v10.2H11.9V2.1zM2 12.1h8.8v8.6L2 19.5v-7.4zm9.9 0H22v10.2l-10.1-1.4v-8.8z"/></svg>';
+      var androidSvg = '<svg class="btn-ico" viewBox="0 0 24 24" fill="#3ddc84" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.44.44 0 0 0-.16-.6.44.44 0 0 0-.6.16L16.82 9.1A11.35 11.35 0 0 0 12 8.05c-1.72 0-3.35.38-4.82 1.05L5.32 5.86a.44.44 0 0 0-.6-.16.44.44 0 0 0-.16.6L6.4 9.48C3.3 11.18 1.24 14.3 1 18h22c-.24-3.7-2.3-6.82-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>';
+      var appleSvg = '<svg class="btn-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.37 12.63c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.19-1.72-1.35-.14-2.65.8-3.34.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.19-1.54 2.67-.39 6.63 1.1 8.8.73 1.06 1.6 2.25 2.75 2.21 1.1-.04 1.52-.71 2.85-.71 1.33 0 1.71.71 2.87.69 1.19-.02 1.94-1.08 2.66-2.14.84-1.23 1.19-2.42 1.21-2.48-.03-.01-2.28-.88-2.3-3.57zM14.18 6.17c.61-.74 1.02-1.77.91-2.8-.88.04-1.95.59-2.58 1.33-.56.65-1.05 1.7-.92 2.71.98.08 1.98-.5 2.59-1.24z"/></svg>';
+
       if (detected === 'android') {
         var pBtn = document.getElementById('hero-primary-btn');
         var pLbl = document.getElementById('hero-primary-label');
+        var pIco = document.getElementById('hero-primary-icon');
         var sBtn = document.getElementById('hero-secondary-btn');
+        var sLbl = document.getElementById('hero-secondary-label');
+        var sIco = document.getElementById('hero-secondary-icon');
         if (pBtn && pLbl && sBtn) {
           pBtn.href = 'https://github.com/rohitmandal2004/ControlX/releases/latest/download/Click-It.apk';
           pLbl.textContent = 'Download APK';
+          if (pIco) pIco.innerHTML = androidSvg;
           sBtn.href = 'https://github.com/rohitmandal2004/ControlX/releases/latest/download/Click-It-Setup.exe';
-          sBtn.querySelector('span').textContent = 'Windows Installer';
+          if (sLbl) sLbl.textContent = 'Windows Installer';
+          if (sIco) sIco.innerHTML = winSvg;
         }
       } else if (detected === 'macos') {
         var mBtn = document.getElementById('hero-primary-btn');
         var mLbl = document.getElementById('hero-primary-label');
+        var mIco = document.getElementById('hero-primary-icon');
         if (mBtn && mLbl) {
           mBtn.href = 'https://github.com/rohitmandal2004/ControlX/releases/latest/download/Click-It-macOS.zip';
           mLbl.textContent = 'Download for macOS';
+          if (mIco) mIco.innerHTML = appleSvg;
         }
       }
 
@@ -3383,7 +3493,18 @@
         });
       }
 
-      // 5. Live Release Version & File Sizes from GitHub Releases
+      // 5. Live Release Version, File Sizes & GitHub Repo Star Count
+      fetch('https://api.github.com/repos/rohitmandal2004/ControlX')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (repo) {
+          if (!repo || typeof repo.stargazers_count !== 'number') return;
+          var count = String(repo.stargazers_count);
+          document.querySelectorAll('[data-gh-stars]').forEach(function (el) {
+            el.textContent = count;
+          });
+        })
+        .catch(function () {});
+
       fetch('https://api.github.com/repos/rohitmandal2004/ControlX/releases/latest')
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (rel) {
