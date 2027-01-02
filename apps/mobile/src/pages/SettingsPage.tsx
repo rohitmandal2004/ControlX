@@ -7,9 +7,13 @@ import {
   History,
   Smartphone,
   Sliders,
+  Download,
+  Laptop,
 } from 'lucide-react';
 import { ConnectionHistoryEntry, PairedDevice } from '../../../../shared/protocol/types';
 import { useControlX } from '../contexts/ControlXContext';
+import { renderHostOsLogo } from '../components/BrandIcons';
+import { useAppUpdate } from '../hooks/useAppUpdate';
 import {
   AgentDiagnostics,
   fetchConnectionHistory,
@@ -23,6 +27,9 @@ import { IOSSwitch } from '../components/IOSControls';
 export const SettingsPage: React.FC = () => {
   const {
     connectionConfig,
+    savedLaptops,
+    switchLaptop,
+    removeSavedLaptop,
     touchpadPrefs,
     updateTouchpadPrefs,
     addBackupHost,
@@ -30,6 +37,7 @@ export const SettingsPage: React.FC = () => {
     forgetDevice,
     setScreen,
   } = useControlX();
+  const updateInfo = useAppUpdate();
 
   const [diagnostics, setDiagnostics] = useState<AgentDiagnostics | null>(null);
   const [devices, setDevices] = useState<PairedDevice[]>([]);
@@ -340,6 +348,111 @@ export const SettingsPage: React.FC = () => {
                 </span>
               </div>
             ))
+          )}
+        </div>
+      </section>
+
+      {/* Saved Computers (1-Tap Multi-Laptop Switcher) */}
+      {savedLaptops.length > 0 && (
+        <section>
+          <div className="mb-2 flex items-center justify-between px-3">
+            <div className="flex items-center gap-2">
+              <Laptop className="h-3.5 w-3.5 text-[#0A84FF]" />
+              <h2 className="ios-section-label">Saved Computers ({savedLaptops.length})</h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setScreen('pair')}
+              className="ios-press text-[12.5px] font-semibold text-[#0A84FF]"
+            >
+              Add Computer
+            </button>
+          </div>
+          <div className="ios-card divide-y divide-white/[0.08] overflow-hidden">
+            {savedLaptops.map((item) => {
+              const active =
+                connectionConfig?.tokenId === item.config.tokenId &&
+                connectionConfig?.host === item.config.host;
+              return (
+                <div key={item.id} className="flex items-center justify-between gap-2 px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => !active && switchLaptop(item.id)}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-white/[0.07] text-[#64D2FF]">
+                      {renderHostOsLogo(item.os, 'h-4 w-4')}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-[14px] font-semibold text-white">
+                        <span className="truncate">{item.config.laptopName || item.config.host}</span>
+                        {active && (
+                          <span className="rounded-full bg-[#30D158]/16 px-2 py-0.5 text-[10px] font-semibold text-[#30D158]">
+                            Active
+                          </span>
+                        )}
+                      </div>
+                      <div className="font-mono-num truncate text-[11.5px] text-white/45">
+                        {item.config.host}:{item.config.port}
+                      </div>
+                    </div>
+                  </button>
+                  {!active && (
+                    <button
+                      type="button"
+                      onClick={() => removeSavedLaptop(item.id)}
+                      className="ios-press flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FF453A]/15 text-[#FF453A]"
+                      aria-label="Remove saved computer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* App Version & Live Update Checker */}
+      <section>
+        <div className="mb-2 flex items-center gap-2 px-3">
+          <Download className="h-3.5 w-3.5 text-[#30D158]" />
+          <h2 className="ios-section-label">App Version &amp; Updates</h2>
+        </div>
+        <div className="ios-card flex items-center justify-between gap-3 p-4">
+          <div className="min-w-0">
+            <div className="text-[14.5px] font-semibold text-white">
+              Click-It <span className="font-mono-num text-white/60">v{updateInfo.currentVersion}</span>
+            </div>
+            <div className="mt-0.5 text-[12px] text-white/50">
+              {updateInfo.hasUpdate && updateInfo.latestVersion
+                ? `New version v${updateInfo.latestVersion} is ready`
+                : updateInfo.latestVersion
+                  ? 'You are on the latest release'
+                  : 'Check GitHub Releases for updates'}
+            </div>
+          </div>
+          {updateInfo.hasUpdate ? (
+            <a
+              href={updateInfo.releaseUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ios-btn-primary ios-press inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Update</span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={updateInfo.checkNow}
+              disabled={updateInfo.checking}
+              className="ios-glass-pill ios-press inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold text-white disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${updateInfo.checking ? 'animate-spin' : ''}`} />
+              <span>Check</span>
+            </button>
           )}
         </div>
       </section>

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Send, Delete, CornerDownLeft, Plus, Trash2, Play, Zap } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Send, Delete, CornerDownLeft, Plus, Trash2, Play, Zap, Mic, MicOff } from 'lucide-react';
 import { useControlX } from '../contexts/ControlXContext';
 import { useHaptics } from '../hooks/useHaptics';
 import { IOSSegmentedControl } from '../components/IOSControls';
@@ -13,13 +13,22 @@ interface CustomMacro {
 
 const MACRO_STORAGE_KEY = 'controlx.macros.v1';
 
-const DEFAULT_MACROS: CustomMacro[] = [
+const DEFAULT_WIN_MACROS: CustomMacro[] = [
   { id: 'copy', label: 'Copy', keys: ['ctrl', 'c'] },
   { id: 'paste', label: 'Paste', keys: ['ctrl', 'v'] },
   { id: 'undo', label: 'Undo', keys: ['ctrl', 'z'] },
   { id: 'alttab', label: 'Alt+Tab', keys: ['alt', 'tab'] },
   { id: 'desktop', label: 'Desktop', keys: ['win', 'd'] },
   { id: 'find', label: 'Find', keys: ['ctrl', 'f'] },
+];
+
+const DEFAULT_MAC_MACROS: CustomMacro[] = [
+  { id: 'copy', label: '⌘ Copy', keys: ['cmd', 'c'] },
+  { id: 'paste', label: '⌘ Paste', keys: ['cmd', 'v'] },
+  { id: 'undo', label: '⌘ Undo', keys: ['cmd', 'z'] },
+  { id: 'alttab', label: '⌘+Tab', keys: ['cmd', 'tab'] },
+  { id: 'desktop', label: 'Spotlight', keys: ['cmd', 'space'] },
+  { id: 'find', label: '⌘ Find', keys: ['cmd', 'f'] },
 ];
 
 const QWERTY_ROWS = [
@@ -35,25 +44,96 @@ const NUMPAD_ROWS = [
   ['0', '.', '=', '+'],
 ];
 
-const MODIFIERS = ['ctrl', 'alt', 'shift', 'win'] as const;
-
 export const KeyboardPage: React.FC = () => {
-  const { sendCommand, touchpadPrefs } = useControlX();
+  const { sendCommand, touchpadPrefs, isMacHost } = useControlX();
   const haptic = useHaptics(touchpadPrefs.haptics);
+
+  const modifiers = isMacHost
+    ? [
+        { key: 'cmd', label: '⌘ Cmd' },
+        { key: 'option', label: '⌥ Opt' },
+        { key: 'ctrl', label: '⌃ Ctrl' },
+        { key: 'shift', label: '⇧ Shift' },
+      ]
+    : [
+        { key: 'ctrl', label: 'Ctrl' },
+        { key: 'alt', label: 'Alt' },
+        { key: 'shift', label: 'Shift' },
+        { key: 'win', label: 'Win' },
+      ];
 
   const [textInput, setTextInput] = useState('');
   const [liveMode, setLiveMode] = useState(true);
   const [padMode, setPadMode] = useState<'qwerty' | 'numpad'>('qwerty');
   const [showFnRow, setShowFnRow] = useState(false);
   const [activeMods, setActiveMods] = useState<string[]>([]);
-  const [macros, setMacros] = useState<CustomMacro[]>(() => {
+  const [listening, setListening] = useState(false);
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  const recognitionRef = useRef<{ stop: () => void } | null>(null);
+  const [customMacros, setCustomMacros] = useState<CustomMacro[]>(() => {
     try {
       const saved = localStorage.getItem(MACRO_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : DEFAULT_MACROS;
+      if (!saved) return [];
+      const parsed: CustomMacro[] = JSON.parse(saved);
+      const defaultIds = new Set(['copy', 'paste', 'undo', 'alttab', 'desktop', 'find']);
+      return parsed.filter((m) => !defaultIds.has(m.id));
     } catch {
-      return DEFAULT_MACROS;
+      return [];
     }
   });
+  const macros = [...(isMacHost ? DEFAULT_MAC_MACROS : DEFAULT_WIN_MACROS), ...customMacros];
+
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.stop();
+    };
+  }, []);
+
+  const toggleVoiceDictation = () => {
+    if (listening) {
+      recognitionRef.current?.stop();
+      recognitionRef.current = null;
+      setListening(false);
+      return;
+    }
+    const SpeechRec =
+      (window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any })
+        .SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: new () => any }).webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setVoiceNote('Voice dictation is not supported in this browser.');
+      return;
+    }
+    setVoiceNote(null);
+    haptic(12);
+    try {
+      const rec = new SpeechRec();
+      rec.continuous = false;
+      rec.interimResults = false;
+      rec.lang = navigator.language || 'en-US';
+      rec.onresult = (ev: { results?: ArrayLike<ArrayLike<{ transcript?: string }>> }) => {
+        const spoken = ev.results?.[0]?.[0]?.transcript?.trim();
+        if (spoken) {
+          sendCommand('keyboard.text', { text: `${spoken} ` }).catch(() => {});
+          setVoiceNote(`Dictated: "${spoken}"`);
+        }
+      };
+      rec.onerror = () => {
+        setListening(false);
+        setVoiceNote('Could not capture voice. Check microphone permission.');
+      };
+      rec.onend = () => {
+        setListening(false);
+        recognitionRef.current = null;
+      };
+      recognitionRef.current = rec;
+      setListening(true);
+      rec.start();
+    } catch {
+      setListening(false);
+      setVoiceNote('Could not start voice dictation.');
+    }
+  };
   const [newMacroLabel, setNewMacroLabel] = useState('');
   const [newMacroText, setNewMacroText] = useState('');
   const [showMacroForm, setShowMacroForm] = useState(false);
@@ -120,10 +200,10 @@ export const KeyboardPage: React.FC = () => {
     e.preventDefault();
     if (!newMacroLabel.trim() || !newMacroText.trim()) return;
     const next = [
-      ...macros,
+      ...customMacros,
       { id: `m_${Date.now()}`, label: newMacroLabel.trim().slice(0, 20), text: newMacroText },
     ];
-    setMacros(next);
+    setCustomMacros(next);
     localStorage.setItem(MACRO_STORAGE_KEY, JSON.stringify(next));
     setNewMacroLabel('');
     setNewMacroText('');
@@ -131,16 +211,16 @@ export const KeyboardPage: React.FC = () => {
   };
 
   const deleteMacro = (id: string) => {
-    const next = macros.filter((m) => m.id !== id);
-    setMacros(next);
+    const next = customMacros.filter((m) => m.id !== id);
+    setCustomMacros(next);
     localStorage.setItem(MACRO_STORAGE_KEY, JSON.stringify(next));
   };
 
   return (
     <div className="space-y-3.5">
-      {/* Native Phone Keyboard Bar */}
+      {/* Native Phone Keyboard Bar + Voice Dictation */}
       <form onSubmit={sendText} className="ios-card p-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <input
             type="text"
             value={textInput}
@@ -148,13 +228,24 @@ export const KeyboardPage: React.FC = () => {
             onKeyDown={handleNativeKeyDown}
             autoComplete="off"
             autoCorrect="off"
-            placeholder={liveMode ? 'Tap to type with phone keyboard...' : 'Type text then tap Send...'}
-            className="min-h-[42px] flex-1 bg-transparent px-3 text-[15px] text-white outline-none placeholder:text-white/38"
+            placeholder={liveMode ? 'Tap to type or dictate...' : 'Type text then tap Send...'}
+            className="min-h-[42px] min-w-0 flex-1 bg-transparent px-3 text-[15px] text-white outline-none placeholder:text-white/38"
           />
           <button
             type="button"
+            onClick={toggleVoiceDictation}
+            className={`ios-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+              listening ? 'bg-[#FF453A] text-white' : 'ios-glass-pill text-white/80'
+            }`}
+            aria-label={listening ? 'Stop voice dictation' : 'Voice dictation to laptop'}
+            title="Speak to type on laptop"
+          >
+            {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+          </button>
+          <button
+            type="button"
             onClick={() => setLiveMode((m) => !m)}
-            className={`ios-press inline-flex h-9 items-center gap-1 rounded-full px-3 text-[12px] font-semibold ${
+            className={`ios-press inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-[12px] font-semibold ${
               liveMode ? 'bg-[#0A84FF]/18 text-[#0A84FF]' : 'bg-[#2C2C2E] text-white/65'
             }`}
           >
@@ -164,31 +255,34 @@ export const KeyboardPage: React.FC = () => {
           {!liveMode && (
             <button
               type="submit"
-              className="ios-btn-primary ios-press flex h-9 w-9 items-center justify-center rounded-full"
+              className="ios-btn-primary ios-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
               aria-label="Send text"
             >
               <Send className="h-4 w-4" />
             </button>
           )}
         </div>
+        {voiceNote && (
+          <div className="px-3 pb-1 pt-1 text-[11.5px] text-[#64D2FF]">{voiceNote}</div>
+        )}
       </form>
 
       {/* Modifiers & Function Keys */}
       <div className="ios-card space-y-2 p-2.5">
         <div className="grid grid-cols-4 gap-1.5">
-          {MODIFIERS.map((mod) => {
-            const active = activeMods.includes(mod);
+          {modifiers.map((mod) => {
+            const active = activeMods.includes(mod.key);
             return (
               <button
-                key={mod}
+                key={mod.key}
                 type="button"
-                onClick={() => toggleMod(mod)}
-                className={`ios-press flex min-h-[38px] items-center justify-center gap-1.5 rounded-[10px] text-[12px] font-semibold uppercase ${
+                onClick={() => toggleMod(mod.key)}
+                className={`ios-press flex min-h-[38px] items-center justify-center gap-1.5 rounded-[10px] text-[12px] font-semibold ${
                   active ? 'ios-btn-primary' : 'ios-keycap-secondary text-white/85'
                 }`}
               >
                 {active && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
-                <span>{mod}</span>
+                <span>{mod.label}</span>
               </button>
             );
           })}

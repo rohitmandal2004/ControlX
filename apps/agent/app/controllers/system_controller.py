@@ -10,6 +10,8 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.parse
+import webbrowser
 from typing import Any
 
 import psutil
@@ -185,6 +187,38 @@ class SystemController:
         return procs[:limit]
 
     def list_windows(self) -> list[dict[str, Any]]:
+        if IS_MACOS:
+            try:
+                import Quartz  # type: ignore
+
+                opts = Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements
+                raw = Quartz.CGWindowListCopyWindowInfo(opts, Quartz.kCGNullWindowID) or []
+                seen_pids: set[int] = set()
+                mac_windows: list[dict[str, Any]] = []
+                for idx, win in enumerate(raw):
+                    layer = int(win.get("kCGWindowLayer", 0) or 0)
+                    if layer != 0:
+                        continue
+                    owner = str(win.get("kCGWindowOwnerName") or "").strip()
+                    title = str(win.get("kCGWindowName") or "").strip() or owner
+                    pid = int(win.get("kCGWindowOwnerPID", 0) or 0)
+                    if not owner or pid <= 0 or pid in seen_pids:
+                        continue
+                    seen_pids.add(pid)
+                    mac_windows.append(
+                        {
+                            "handle": pid,
+                            "title": title,
+                            "process_name": owner,
+                            "is_active": idx == 0,
+                        }
+                    )
+                    if len(mac_windows) >= 24:
+                        break
+                return mac_windows
+            except Exception:
+                return []
+
         if not IS_WINDOWS:
             return []
 
@@ -226,8 +260,19 @@ class SystemController:
         return windows[:30]
 
     def switch_window(self, handle: int) -> dict[str, Any]:
+        if IS_MACOS:
+            pid = int(handle)
+            if pid <= 0:
+                raise ValueError("Invalid macOS process handle.")
+            try:
+                script = f'tell application "System Events" to set frontmost of (first process whose unix id is {pid}) to true'
+                subprocess.run(["osascript", "-e", script], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+                return {"switched": True, "handle": pid}
+            except Exception as exc:
+                return {"switched": False, "reason": str(exc)}
+
         if not IS_WINDOWS:
-            return {"switched": False, "reason": "Window switching is only supported on Windows 10/11."}
+            return {"switched": False, "reason": "Window switching is only supported on Windows 10/11 and macOS."}
         user32 = ctypes.windll.user32
         kernel32 = ctypes.windll.kernel32
         hwnd = int(handle)
@@ -294,6 +339,20 @@ class SystemController:
             return {"app_id": key, "name": meta["name"], "launched": True}
         except OSError as exc:
             return {"app_id": key, "name": meta["name"], "launched": False, "reason": str(exc)}
+
+    def open_url(self, raw_url: str) -> dict[str, Any]:
+        candidate = (raw_url or "").strip()
+        if not candidate:
+            raise ValueError("URL cannot be empty.")
+        if not candidate.startswith(("http://", "https://")):
+            if "://" in candidate:
+                raise PermissionError("Only http:// and https:// URLs are allowed.")
+            candidate = "https://" + candidate
+        parsed = urllib.parse.urlparse(candidate)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc or "." not in parsed.netloc:
+            raise ValueError("Please provide a valid http:// or https:// web URL.")
+        opened = bool(webbrowser.open(candidate, new=2))
+        return {"opened": opened, "url": candidate}
 
     def power_action(self, action: str, confirmed: bool = False) -> dict[str, Any]:
         act = action.lower().strip()

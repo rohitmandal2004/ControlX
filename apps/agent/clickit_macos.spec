@@ -65,14 +65,17 @@ coll = COLLECT(
     name="Click-It",
 )
 
+icns_path = agent_root / "clickit.icns"
+
 app = BUNDLE(
     coll,
     name="Click-It.app",
+    icon=str(icns_path) if icns_path.exists() else None,
     bundle_identifier="com.clickit.agent",
     info_plist={
         "CFBundleName": "Click-It",
         "CFBundleDisplayName": "Click-It",
-        "CFBundleShortVersionString": "1.2.5",
+        "CFBundleShortVersionString": "1.2.6",
         "NSAccessibilityUsageDescription": "Click-It needs Accessibility permission so your smartphone can move the mouse and type on your Mac.",
         "NSScreenCaptureUsageDescription": "Click-It needs Screen Recording permission to stream your Mac display to your smartphone.",
         "NSLocalNetworkUsageDescription": "Click-It connects to your smartphone over local Wi-Fi.",

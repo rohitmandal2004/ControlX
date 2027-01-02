@@ -335,6 +335,8 @@ class WebSocketManager:
             return make_ack(cmd.request_id, self.system_ctrl.switch_window(int(p.get("handle", 0))))
         if t == "system.launch":
             return make_ack(cmd.request_id, self.system_ctrl.launch_approved_app(str(p.get("app_id", ""))))
+        if t == "system.open_url":
+            return make_ack(cmd.request_id, self.system_ctrl.open_url(str(p.get("url", ""))))
         if t == "system.power":
             res = self.system_ctrl.power_action(str(p.get("action", "")), confirmed=bool(p.get("confirmed", False)))
             return make_ack(cmd.request_id, res)

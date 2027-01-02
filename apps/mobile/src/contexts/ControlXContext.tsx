@@ -39,7 +39,15 @@ export interface QrPairingPrefill {
   alternateHosts?: string[];
 }
 
+export interface SavedLaptopProfile {
+  id: string;
+  config: StoredConnectionConfig;
+  os?: string;
+  lastConnectedAt: number;
+}
+
 const STORAGE_CONN_KEY = 'controlx.connection.v1';
+const STORAGE_LAPTOPS_KEY = 'controlx.saved_laptops.v1';
 const STORAGE_PREFS_KEY = 'controlx.touchpad_prefs.v1';
 
 const DEFAULT_PREFS: TouchpadPreferences = {
@@ -90,6 +98,8 @@ interface ControlXContextValue {
   applyQrPrefill: (prefill: QrPairingPrefill) => void;
   clearQrPrefill: () => void;
   connectionConfig: StoredConnectionConfig | null;
+  savedLaptops: SavedLaptopProfile[];
+  isMacHost: boolean;
   connectionState: ConnectionState;
   latencyMs: number | null;
   session: SessionReadyData | null;
@@ -99,6 +109,8 @@ interface ControlXContextValue {
   touchpadPrefs: TouchpadPreferences;
   updateTouchpadPrefs: (patch: Partial<TouchpadPreferences>) => void;
   saveAndConnect: (cfg: StoredConnectionConfig) => void;
+  switchLaptop: (id: string) => void;
+  removeSavedLaptop: (id: string) => void;
   addBackupHost: (host: string) => void;
   removeBackupHost: (host: string) => void;
   disconnect: () => void;
@@ -121,6 +133,50 @@ function loadStoredConfig(): StoredConnectionConfig | null {
   }
 }
 
+function makeLaptopId(cfg: StoredConnectionConfig): string {
+  return `${cfg.tokenId || cfg.laptopName || cfg.host}:${cfg.port}`;
+}
+
+function loadSavedLaptops(): SavedLaptopProfile[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_LAPTOPS_KEY);
+    const list: SavedLaptopProfile[] = raw ? JSON.parse(raw) : [];
+    const active = loadStoredConfig();
+    if (active && list.length === 0) {
+      const seeded: SavedLaptopProfile[] = [
+        { id: makeLaptopId(active), config: active, lastConnectedAt: Date.now() },
+      ];
+      localStorage.setItem(STORAGE_LAPTOPS_KEY, JSON.stringify(seeded));
+      return seeded;
+    }
+    return list;
+  } catch {
+    return [];
+  }
+}
+
+function persistSavedLaptop(
+  prev: SavedLaptopProfile[],
+  cfg: StoredConnectionConfig,
+  os?: string
+): SavedLaptopProfile[] {
+  const id = makeLaptopId(cfg);
+  const existing = prev.find((l) => l.id === id || (cfg.laptopName && l.config.laptopName === cfg.laptopName));
+  const merged: SavedLaptopProfile = {
+    id: existing?.id || id,
+    config: cfg,
+    os: os || existing?.os,
+    lastConnectedAt: Date.now(),
+  };
+  const next = [merged, ...prev.filter((l) => l.id !== merged.id)].slice(0, 8);
+  try {
+    localStorage.setItem(STORAGE_LAPTOPS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore
+  }
+  return next;
+}
+
 function loadPrefs(): TouchpadPreferences {
   try {
     const raw = localStorage.getItem(STORAGE_PREFS_KEY);
@@ -139,6 +195,7 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const [qrPrefill, setQrPrefill] = useState<QrPairingPrefill | null>(() => consumeQrPrefillFromUrl());
   const [connectionConfig, setConnectionConfig] = useState<StoredConnectionConfig | null>(() => loadStoredConfig());
+  const [savedLaptops, setSavedLaptops] = useState<SavedLaptopProfile[]>(() => loadSavedLaptops());
   const [screen, setScreen] = useState<ScreenId>(() => {
     if (qrPrefill?.pin) return 'pair';
     return loadStoredConfig() ? 'dashboard' : 'welcome';
@@ -172,7 +229,14 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setLastError(null);
       client
         .sendCommand<SystemTelemetry>('system.info', {})
-        .then((t) => setTelemetry(t))
+        .then((t) => {
+          setTelemetry(t);
+          const cur = loadStoredConfig();
+          if (cur) {
+            const withName = t.hostname && !cur.laptopName ? { ...cur, laptopName: t.hostname } : cur;
+            setSavedLaptops((prev) => persistSavedLaptop(prev, withName, t.os));
+          }
+        })
         .catch(() => {});
 
       // Harvest all active laptop interfaces (LAN + Tailscale + WireGuard) for seamless cross-network failover
@@ -279,10 +343,38 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const saveAndConnect = useCallback((cfg: StoredConnectionConfig) => {
     localStorage.setItem(STORAGE_CONN_KEY, JSON.stringify(cfg));
     setConnectionConfig(cfg);
+    setSavedLaptops((prev) => persistSavedLaptop(prev, cfg));
     setQrPrefill(null);
     setLastError(null);
     clientRef.current!.connect(cfg);
     setScreen('dashboard');
+  }, []);
+
+  const switchLaptop = useCallback((id: string) => {
+    setSavedLaptops((prev) => {
+      const target = prev.find((l) => l.id === id);
+      if (!target) return prev;
+      localStorage.setItem(STORAGE_CONN_KEY, JSON.stringify(target.config));
+      setConnectionConfig(target.config);
+      setSession(null);
+      setTelemetry(null);
+      setLastError(null);
+      clientRef.current!.connect(target.config);
+      setScreen('dashboard');
+      return persistSavedLaptop(prev, target.config, target.os);
+    });
+  }, []);
+
+  const removeSavedLaptop = useCallback((id: string) => {
+    setSavedLaptops((prev) => {
+      const next = prev.filter((l) => l.id !== id);
+      try {
+        localStorage.setItem(STORAGE_LAPTOPS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
   }, []);
 
   const addBackupHost = useCallback((rawHost: string) => {
@@ -339,6 +431,11 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     clientRef.current!.sendFireAndForget(type, payload);
   }, []);
 
+  const isMacHost = useMemo(() => {
+    const os = (telemetry?.os || '').toLowerCase();
+    return os.includes('darwin') || os.includes('mac');
+  }, [telemetry?.os]);
+
   const value = useMemo<ControlXContextValue>(
     () => ({
       screen,
@@ -347,6 +444,8 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       applyQrPrefill,
       clearQrPrefill,
       connectionConfig,
+      savedLaptops,
+      isMacHost,
       connectionState,
       latencyMs,
       session,
@@ -356,6 +455,8 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       touchpadPrefs,
       updateTouchpadPrefs,
       saveAndConnect,
+      switchLaptop,
+      removeSavedLaptop,
       addBackupHost,
       removeBackupHost,
       disconnect,
@@ -371,6 +472,8 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       applyQrPrefill,
       clearQrPrefill,
       connectionConfig,
+      savedLaptops,
+      isMacHost,
       connectionState,
       latencyMs,
       session,
@@ -379,6 +482,8 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       touchpadPrefs,
       updateTouchpadPrefs,
       saveAndConnect,
+      switchLaptop,
+      removeSavedLaptop,
       addBackupHost,
       removeBackupHost,
       disconnect,

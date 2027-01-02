@@ -6,7 +6,7 @@ import { useWakeLock } from '../hooks/useWakeLock';
 import { IOSSwitch } from '../components/IOSControls';
 
 export const TouchpadPage: React.FC = () => {
-  const { sendFast, sendCommand, touchpadPrefs, updateTouchpadPrefs } = useControlX();
+  const { sendFast, sendCommand, touchpadPrefs, updateTouchpadPrefs, isMacHost } = useControlX();
   const haptic = useHaptics(touchpadPrefs.haptics);
   useWakeLock(touchpadPrefs.keepAwake);
 
@@ -219,18 +219,18 @@ export const TouchpadPage: React.FC = () => {
         haptic([12, 24, 12]);
         if (Math.abs(dy3) >= Math.abs(dx3)) {
           if (dy3 < 0) {
-            sendCommand('keyboard.shortcut', { keys: ['win', 'tab'] }).catch(() => {});
-            setHintIfChanged('3-finger up · Task View');
+            sendCommand('keyboard.shortcut', { keys: isMacHost ? ['ctrl', 'up'] : ['win', 'tab'] }).catch(() => {});
+            setHintIfChanged(isMacHost ? '3-finger up · Mission Control' : '3-finger up · Task View');
           } else {
-            sendCommand('keyboard.shortcut', { keys: ['win', 'd'] }).catch(() => {});
+            sendCommand('keyboard.shortcut', { keys: isMacHost ? ['cmd', 'f3'] : ['win', 'd'] }).catch(() => {});
             setHintIfChanged('3-finger down · Show Desktop');
           }
         } else if (dx3 < 0) {
-          sendCommand('keyboard.shortcut', { keys: ['ctrl', 'win', 'right'] }).catch(() => {});
-          setHintIfChanged('3-finger left · Next Desktop');
+          sendCommand('keyboard.shortcut', { keys: isMacHost ? ['ctrl', 'right'] : ['ctrl', 'win', 'right'] }).catch(() => {});
+          setHintIfChanged(isMacHost ? '3-finger left · Next Space' : '3-finger left · Next Desktop');
         } else {
-          sendCommand('keyboard.shortcut', { keys: ['ctrl', 'win', 'left'] }).catch(() => {});
-          setHintIfChanged('3-finger right · Previous Desktop');
+          sendCommand('keyboard.shortcut', { keys: isMacHost ? ['ctrl', 'left'] : ['ctrl', 'win', 'left'] }).catch(() => {});
+          setHintIfChanged(isMacHost ? '3-finger right · Previous Space' : '3-finger right · Previous Desktop');
         }
       }
     }

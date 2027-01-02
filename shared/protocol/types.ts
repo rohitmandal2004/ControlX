@@ -23,6 +23,7 @@ export type CommandType =
   | 'system.windows'
   | 'system.window.switch'
   | 'system.launch'
+  | 'system.open_url'
   | 'system.power'
   | 'presentation.action'
   | 'presentation.laser'

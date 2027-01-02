@@ -442,4 +442,11 @@ def test_clipboard_sync_and_wifi_file_drop(client: TestClient) -> None:
         assert zoom_ack["kind"] == "ack"
         assert zoom_ack["data"]["delta"] == 3
 
+        # Open URL blocks unsafe schemes
+        ws.send_json(_cmd(sid, token_id, "system.open_url", {"url": "file:///C:/Windows/win.ini"}))
+        bad_url = ws.receive_json()
+        assert bad_url["kind"] == "error"
+        assert bad_url["code"] == "PERMISSION_DENIED"
+
+
 

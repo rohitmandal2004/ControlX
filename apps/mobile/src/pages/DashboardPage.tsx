@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   BatteryCharging,
   Battery,
@@ -14,9 +14,12 @@ import {
   Link2,
   ChevronRight,
   Share2,
+  Download,
+  Plus,
 } from 'lucide-react';
 import { ScreenId, useControlX } from '../contexts/ControlXContext';
 import { renderHostOsLogo, TailscaleLogo } from '../components/BrandIcons';
+import { useAppUpdate } from '../hooks/useAppUpdate';
 
 const CONTROLS: Array<{
   id: ScreenId;
@@ -87,6 +90,8 @@ export const DashboardPage: React.FC = () => {
   const {
     setScreen,
     connectionConfig,
+    savedLaptops,
+    switchLaptop,
     connectionState,
     latencyMs,
     session,
@@ -95,6 +100,8 @@ export const DashboardPage: React.FC = () => {
     saveAndConnect,
     refreshTelemetry,
   } = useControlX();
+  const updateInfo = useAppUpdate();
+  const [showSwitcher, setShowSwitcher] = useState(false);
 
   const isConnected = connectionState === 'connected';
   const laptopName = telemetry?.hostname || session?.laptop_name || connectionConfig?.laptopName || 'Windows Laptop';
@@ -124,6 +131,29 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
+      {/* Quiet In-App Update Notification Banner */}
+      {updateInfo.hasUpdate && updateInfo.latestVersion && (
+        <a
+          href={updateInfo.apkUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="ios-glass-pill ios-press flex items-center justify-between gap-3 rounded-[18px] border-[#0A84FF]/35 px-4 py-3 text-left"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0A84FF]/20 text-[#64D2FF]">
+              <Download className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[13px] font-semibold text-white">
+                Click-It v{updateInfo.latestVersion} available
+              </div>
+              <div className="text-[11.5px] text-white/55">Tap to download latest update</div>
+            </div>
+          </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-[#64D2FF]" />
+        </a>
+      )}
+
       {/* Connected Laptop Hero Card — Apple Home Inspired */}
       <section className="ios-card-elevated p-4.5">
         <div className="flex items-center justify-between gap-3">
@@ -226,13 +256,61 @@ export const DashboardPage: React.FC = () => {
         )}
       </section>
 
+      {/* 1-Tap Saved Multi-Laptop Switcher */}
+      {(savedLaptops.length > 1 || showSwitcher) && (
+        <section className="ios-card p-3.5">
+          <div className="mb-2.5 flex items-center justify-between px-1">
+            <h2 className="ios-section-label">Saved Computers</h2>
+            <button
+              type="button"
+              onClick={() => setScreen('pair')}
+              className="ios-press inline-flex items-center gap-1 text-[12px] font-semibold text-[#0A84FF]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Pair New</span>
+            </button>
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-0.5">
+            {savedLaptops.map((item) => {
+              const active =
+                connectionConfig?.tokenId === item.config.tokenId &&
+                connectionConfig?.host === item.config.host;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => !active && switchLaptop(item.id)}
+                  className={`ios-press flex shrink-0 items-center gap-2.5 rounded-[14px] border px-3 py-2 text-left ${
+                    active
+                      ? 'border-[#0A84FF]/45 bg-[#0A84FF]/16 text-white'
+                      : 'border-white/10 bg-white/[0.05] text-white/75'
+                  }`}
+                >
+                  <span className="flex h-7 w-7 items-center justify-center rounded-[9px] bg-black/40 text-[#64D2FF]">
+                    {renderHostOsLogo(item.os, 'h-4 w-4')}
+                  </span>
+                  <div className="max-w-[130px]">
+                    <div className="truncate text-[12.5px] font-semibold">
+                      {item.config.laptopName || item.config.host}
+                    </div>
+                    <div className="font-mono-num truncate text-[10.5px] text-white/45">
+                      {active ? 'Active' : item.config.host}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Apple Home-Style Controls Grid */}
       <section>
         <div className="mb-2.5 flex items-center justify-between px-1.5">
           <h2 className="ios-section-label">Controls</h2>
           <button
             type="button"
-            onClick={() => setScreen('pair')}
+            onClick={() => (savedLaptops.length > 0 ? setShowSwitcher((s) => !s) : setScreen('pair'))}
             className="ios-press inline-flex items-center gap-0.5 text-[12.5px] font-semibold text-[#0A84FF]"
           >
             <span>Switch Laptop</span>

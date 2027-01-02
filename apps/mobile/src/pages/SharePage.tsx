@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   File as FileIcon,
   RefreshCw,
+  Globe,
 } from 'lucide-react';
 import { useControlX } from '../contexts/ControlXContext';
 import {
@@ -132,6 +133,21 @@ export const SharePage: React.FC = () => {
     }
   };
 
+  const openUrlOnLaptop = async () => {
+    const raw = clipText.trim();
+    if (!raw) {
+      setClipStatus('Paste a link first (e.g. https://youtube.com)');
+      return;
+    }
+    haptic(12);
+    try {
+      const res = await sendCommand<{ url?: string }>('system.open_url', { url: raw });
+      setClipStatus(`Opened ${res?.url || raw} in laptop browser`);
+    } catch (err) {
+      setClipStatus(err instanceof Error ? err.message : 'Could not open URL on laptop');
+    }
+  };
+
   const readLaptopClipboard = async () => {
     haptic(10);
     setClipStatus(null);
@@ -245,15 +261,26 @@ export const SharePage: React.FC = () => {
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={readLaptopClipboard}
-          disabled={connectionState !== 'connected'}
-          className="ios-press flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[13px] border border-white/[0.07] bg-[#262629] text-[13.5px] font-semibold text-white disabled:opacity-45"
-        >
-          <Clipboard className="h-4 w-4 text-[#30D158]" />
-          <span>Get Laptop Clipboard</span>
-        </button>
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={openUrlOnLaptop}
+            disabled={connectionState !== 'connected'}
+            className="ios-glass-pill ios-press flex min-h-[44px] items-center justify-center gap-1.5 rounded-[13px] text-[13px] font-semibold text-white disabled:opacity-45"
+          >
+            <Globe className="h-4 w-4 text-[#64D2FF]" />
+            <span>Open URL</span>
+          </button>
+          <button
+            type="button"
+            onClick={readLaptopClipboard}
+            disabled={connectionState !== 'connected'}
+            className="ios-press flex min-h-[44px] items-center justify-center gap-1.5 rounded-[13px] border border-white/[0.07] bg-[#262629] text-[13px] font-semibold text-white disabled:opacity-45"
+          >
+            <Clipboard className="h-4 w-4 text-[#30D158]" />
+            <span>Get Clipboard</span>
+          </button>
+        </div>
 
         {laptopClip !== null && laptopClip.length > 0 && (
           <div className="rounded-[14px] border border-white/[0.08] bg-[#141416] p-3.5">

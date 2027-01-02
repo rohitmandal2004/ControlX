@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Monitor, Play, Square, MousePointer2, AlertCircle, Maximize2 } from 'lucide-react';
+import { Monitor, Play, Square, MousePointer2, AlertCircle, Maximize2, Keyboard as KeyboardIcon, ZoomIn, ZoomOut, RotateCcw, Send } from 'lucide-react';
 import { MonitorInfo } from '../../../../shared/protocol/types';
 import { useControlX } from '../contexts/ControlXContext';
 import { useWakeLock } from '../hooks/useWakeLock';
@@ -41,7 +41,105 @@ export const RemoteScreenPage: React.FC = () => {
   const [connecting, setConnecting] = useState(false);
   const [touchInputEnabled, setTouchInputEnabled] = useState(true);
   const [touchAction, setTouchAction] = useState<'click' | 'right_click' | 'move'>('click');
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [showQuickKeyboard, setShowQuickKeyboard] = useState(false);
+  const [quickText, setQuickText] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  const gestureRef = useRef<{
+    mode: 'none' | 'pan' | 'pinch';
+    startDist: number;
+    startZoom: number;
+    startX: number;
+    startY: number;
+    startPanX: number;
+    startPanY: number;
+    moved: boolean;
+  }>({ mode: 'none', startDist: 0, startZoom: 1, startX: 0, startY: 0, startPanX: 0, startPanY: 0, moved: false });
+
+  const clampPan = (nx: number, ny: number, z: number) => {
+    const el = viewportRef.current;
+    if (!el || z <= 1.01) return { x: 0, y: 0 };
+    const maxX = ((z - 1) * el.clientWidth) / 2;
+    const maxY = ((z - 1) * el.clientHeight) / 2;
+    return {
+      x: Math.max(-maxX, Math.min(maxX, nx)),
+      y: Math.max(-maxY, Math.min(maxY, ny)),
+    };
+  };
+
+  const resetZoom = () => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  };
+
+  const adjustZoom = (delta: number) => {
+    setZoom((prev) => {
+      const next = Math.max(1, Math.min(3.5, Math.round((prev + delta) * 10) / 10));
+      setPan((p) => clampPan(p.x, p.y, next));
+      return next;
+    });
+  };
+
+  const handleStreamTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!streaming) return;
+    const g = gestureRef.current;
+    if (e.touches.length === 2) {
+      g.mode = 'pinch';
+      g.moved = true;
+      g.startDist = Math.hypot(
+        e.touches[1].clientX - e.touches[0].clientX,
+        e.touches[1].clientY - e.touches[0].clientY
+      );
+      g.startZoom = zoom;
+    } else if (e.touches.length === 1 && zoom > 1.02) {
+      g.mode = 'pan';
+      g.moved = false;
+      g.startX = e.touches[0].clientX;
+      g.startY = e.touches[0].clientY;
+      g.startPanX = pan.x;
+      g.startPanY = pan.y;
+    } else {
+      g.mode = 'none';
+      g.moved = false;
+    }
+  };
+
+  const handleStreamTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!streaming) return;
+    const g = gestureRef.current;
+    if (g.mode === 'pinch' && e.touches.length === 2 && g.startDist > 0) {
+      const dist = Math.hypot(
+        e.touches[1].clientX - e.touches[0].clientX,
+        e.touches[1].clientY - e.touches[0].clientY
+      );
+      const nextZoom = Math.max(1, Math.min(3.5, g.startZoom * (dist / g.startDist)));
+      setZoom(nextZoom);
+      setPan((p) => clampPan(p.x, p.y, nextZoom));
+    } else if (g.mode === 'pan' && e.touches.length === 1) {
+      const dx = e.touches[0].clientX - g.startX;
+      const dy = e.touches[0].clientY - g.startY;
+      if (Math.hypot(dx, dy) > 6) g.moved = true;
+      if (g.moved) {
+        setPan(clampPan(g.startPanX + dx, g.startPanY + dy, zoom));
+      }
+    }
+  };
+
+  const handleStreamTouchEnd = () => {
+    gestureRef.current.mode = 'none';
+  };
+
+  const sendQuickText = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickText) {
+      await sendCommand('keyboard.key', { key: 'enter', modifiers: [] }).catch(() => {});
+      return;
+    }
+    await sendCommand('keyboard.text', { text: quickText }).catch(() => {});
+    setQuickText('');
+  };
 
   const stopStream = useCallback(async () => {
     if (pcRef.current) {
@@ -155,6 +253,10 @@ export const RemoteScreenPage: React.FC = () => {
 
   const handleVideoClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!streaming || !touchInputEnabled) return;
+    if (gestureRef.current.moved) {
+      gestureRef.current.moved = false;
+      return;
+    }
     const videoEl = videoRef.current;
     const rect = (videoEl || e.currentTarget).getBoundingClientRect();
 
@@ -205,15 +307,35 @@ export const RemoteScreenPage: React.FC = () => {
         <div
           ref={viewportRef}
           onClick={handleVideoClick}
-          className="relative flex aspect-video w-full items-center justify-center bg-[#0B0B0D]"
+          onTouchStart={handleStreamTouchStart}
+          onTouchMove={handleStreamTouchMove}
+          onTouchEnd={handleStreamTouchEnd}
+          className="relative flex aspect-video w-full touch-none items-center justify-center overflow-hidden bg-[#0B0B0D]"
         >
           <video
             ref={videoRef}
             autoPlay
             playsInline
             muted
-            className={`h-full w-full object-contain ${streaming ? 'block' : 'hidden'}`}
+            style={{
+              transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
+              transformOrigin: 'center center',
+            }}
+            className={`h-full w-full object-contain will-change-transform ${streaming ? 'block' : 'hidden'}`}
           />
+          {streaming && zoom > 1.02 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                resetZoom();
+              }}
+              className="ios-glass-pill absolute right-2.5 top-2.5 z-10 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-white"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span className="font-mono-num">{zoom.toFixed(1)}x</span>
+            </button>
+          )}
           {!streaming && (
             <div className="flex flex-col items-center gap-2.5 p-6 text-center">
               <div className="flex h-12 w-12 items-center justify-center rounded-[14px] bg-[#5E5CE6]/18 text-[#8E8CFF]">
@@ -263,16 +385,65 @@ export const RemoteScreenPage: React.FC = () => {
           </button>
 
           {streaming && (
-            <button
-              type="button"
-              onClick={toggleFullscreen}
-              className="ios-press inline-flex min-h-[44px] w-11 items-center justify-center rounded-[13px] bg-[#2C2C2E] text-white"
-              aria-label="Fullscreen stream"
-            >
-              <Maximize2 className="h-4 w-4" />
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => adjustZoom(-0.5)}
+                disabled={zoom <= 1}
+                className="ios-press inline-flex min-h-[44px] w-10 items-center justify-center rounded-[13px] bg-[#2C2C2E] text-white disabled:opacity-35"
+                aria-label="Zoom out"
+              >
+                <ZoomOut className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => adjustZoom(0.5)}
+                disabled={zoom >= 3.5}
+                className="ios-press inline-flex min-h-[44px] w-10 items-center justify-center rounded-[13px] bg-[#2C2C2E] text-white disabled:opacity-35"
+                aria-label="Zoom in"
+              >
+                <ZoomIn className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowQuickKeyboard((v) => !v)}
+                className={`ios-press inline-flex min-h-[44px] w-10 items-center justify-center rounded-[13px] ${
+                  showQuickKeyboard ? 'bg-[#0A84FF]/20 text-[#0A84FF]' : 'bg-[#2C2C2E] text-white'
+                }`}
+                aria-label="Toggle quick keyboard"
+              >
+                <KeyboardIcon className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                className="ios-press inline-flex min-h-[44px] w-10 items-center justify-center rounded-[13px] bg-[#2C2C2E] text-white"
+                aria-label="Fullscreen stream"
+              >
+                <Maximize2 className="h-4 w-4" />
+              </button>
+            </>
           )}
         </div>
+
+        {streaming && showQuickKeyboard && (
+          <form onSubmit={sendQuickText} className="flex items-center gap-2 border-t border-white/[0.08] p-2.5">
+            <input
+              type="text"
+              value={quickText}
+              onChange={(e) => setQuickText(e.target.value)}
+              placeholder="Type directly into mirrored screen..."
+              className="min-h-[38px] min-w-0 flex-1 rounded-full border border-white/10 bg-[#1C1C1E] px-3.5 text-[13.5px] text-white outline-none placeholder:text-white/35 focus:border-[#0A84FF]"
+            />
+            <button
+              type="submit"
+              className="ios-btn-primary ios-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+              aria-label="Send text"
+            >
+              <Send className="h-4 w-4" />
+            </button>
+          </form>
+        )}
 
         {touchInputEnabled && (
           <div className="border-t border-white/[0.08] p-2.5">
