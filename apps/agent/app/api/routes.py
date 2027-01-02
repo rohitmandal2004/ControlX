@@ -362,12 +362,21 @@ async def open_drop_folder(request: Request, auth: StoredDevice = Depends(requir
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="File transfer permission disabled.")
     drop_dir = _get_drop_dir(request)
     opened = False
-    if os.name == "nt" and os.environ.get("CONTROLX_INPUT_DRY_RUN", "false").lower() != "true":
-        try:
-            os.startfile(str(drop_dir))  # type: ignore[attr-defined]
-            opened = True
-        except Exception:
-            pass
+    if os.environ.get("CONTROLX_INPUT_DRY_RUN", "false").lower() != "true":
+        if os.name == "nt":
+            try:
+                os.startfile(str(drop_dir))  # type: ignore[attr-defined]
+                opened = True
+            except Exception:
+                pass
+        elif sys.platform == "darwin":
+            try:
+                import subprocess
+
+                subprocess.Popen(["open", str(drop_dir)], shell=False)
+                opened = True
+            except Exception:
+                pass
     return {"opened": opened, "folder": str(drop_dir)}
 
 

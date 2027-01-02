@@ -1,7 +1,8 @@
-"""Windows startup registry integration (HKCU Run) with safe non-Windows no-op."""
+"""Windows (HKCU Run) and macOS (LaunchAgent) startup integration."""
 from __future__ import annotations
 
 import logging
+import plistlib
 import sys
 from pathlib import Path
 
@@ -9,10 +10,15 @@ logger = logging.getLogger("controlx.startup")
 
 RUN_KEY_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
 APP_VALUE_NAME = "ControlXAgent"
+MAC_PLIST_PATH = Path.home() / "Library" / "LaunchAgents" / "com.clickit.agent.plist"
 
 
 def is_windows() -> bool:
     return sys.platform == "win32"
+
+
+def is_macos() -> bool:
+    return sys.platform == "darwin"
 
 
 def get_startup_command() -> str:
@@ -24,6 +30,8 @@ def get_startup_command() -> str:
 
 
 def is_startup_enabled() -> bool:
+    if is_macos():
+        return MAC_PLIST_PATH.is_file()
     if not is_windows():
         return False
     try:
@@ -37,8 +45,32 @@ def is_startup_enabled() -> bool:
 
 
 def set_startup_enabled(enabled: bool) -> tuple[bool, str]:
+    if is_macos():
+        try:
+            if enabled:
+                MAC_PLIST_PATH.parent.mkdir(parents=True, exist_ok=True)
+                prog_args = (
+                    [sys.executable, "--open-pair"]
+                    if getattr(sys, "frozen", False)
+                    else [sys.executable, "-m", "app.main"]
+                )
+                payload = {
+                    "Label": "com.clickit.agent",
+                    "ProgramArguments": prog_args,
+                    "RunAtLoad": True,
+                    "KeepAlive": False,
+                }
+                with MAC_PLIST_PATH.open("wb") as fh:
+                    plistlib.dump(payload, fh)
+                return True, "macOS Login Agent enabled."
+            else:
+                MAC_PLIST_PATH.unlink(missing_ok=True)
+                return True, "macOS Login Agent disabled."
+        except OSError as exc:
+            return False, f"Failed to update macOS LaunchAgent: {exc}"
+
     if not is_windows():
-        return False, "Automatic Windows startup is only supported on Windows 10/11."
+        return False, "Automatic login startup is supported on Windows and macOS."
     try:
         import winreg
 

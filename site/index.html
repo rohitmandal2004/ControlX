@@ -2081,21 +2081,27 @@
 
         <div class="plat-panel" data-plat-panel="macos">
           <div>
-            <div class="plat-badge">macOS (Apple Silicon &amp; Intel) · Browser Remote &amp; Python Host</div>
-            <h3>Click-It on macOS</h3>
-            <p>Control any Windows laptop from Safari or Chrome on your Mac, or run the open-source Click-It host agent on macOS via Python 3.11+.</p>
+            <div class="plat-badge">macOS (Apple Silicon &amp; Intel) · Control Your Mac From iPhone or Android</div>
+            <h3>Click-It for macOS</h3>
+            <p>Install Click-It on your MacBook or iMac to control it remotely from your iPhone (iOS) or Android phone — native CoreGraphics trackpad, keyboard &amp; 123 numpad, macOS volume &amp; Music/Spotify control, clipboard, file transfer, and live screen view.</p>
+            <div class="plat-actions" style="margin-bottom: 16px;">
+              <a class="pill-dark" href="https://github.com/rohitmandal2004/ControlX/releases/latest/download/Click-It-macOS.zip" style="min-height:46px;padding:0 24px;">
+                <span>Download Click-It-macOS.zip</span>
+                <span class="mono" id="mac-size" style="opacity:0.75;font-size:12px;">↓</span>
+              </a>
+              <a class="pill-outline" href="https://github.com/rohitmandal2004/ControlX/blob/main/docs/SETUP.md" target="_blank" rel="noopener" style="min-height:46px;">
+                <span>macOS Guide ↗</span>
+              </a>
+            </div>
             <div class="code-box mono">
-              <code id="mac-cmd">git clone https://github.com/rohitmandal2004/ControlX.git &amp;&amp; cd ControlX/apps/agent &amp;&amp; pip3 install -r requirements.txt &amp;&amp; python3 -m app.main --open-pair</code>
+              <code id="mac-cmd">curl -fsSL https://raw.githubusercontent.com/rohitmandal2004/ControlX/main/scripts/install_macos.sh | bash</code>
               <button type="button" class="copy-btn" id="copy-mac">Copy</button>
             </div>
-            <a class="pill-outline" href="https://github.com/rohitmandal2004/ControlX/blob/main/docs/SETUP.md" target="_blank" rel="noopener" style="min-height:44px;">
-              <span>Read macOS Setup Guide ↗</span>
-            </a>
           </div>
           <ol class="plat-steps">
-            <li><span class="step-circle">1</span><span><strong>Control Windows from Mac:</strong> Open the local URL shown on your Windows QR Hub in Safari or Chrome.</span></li>
-            <li><span class="step-circle">2</span><span><strong>Run Host on Mac:</strong> Run the one-line Python command to launch the local QR Pairing Hub.</span></li>
-            <li><span class="step-circle">3</span><span>Scan the QR code from your iPhone or Android phone.</span></li>
+            <li><span class="step-circle">1</span><span><strong>Open Click-It on your Mac:</strong> Unzip <strong>Click-It-macOS.zip</strong> and launch <strong>Click-It.app</strong> (or paste the 1-line Terminal installer on the left).</span></li>
+            <li><span class="step-circle">2</span><span><strong>Allow Accessibility once:</strong> In <em>System Settings → Privacy &amp; Security → Accessibility</em> (and <em>Screen Recording</em> for screen mirror), enable <strong>Click-It</strong>.</span></li>
+            <li><span class="step-circle">3</span><span><strong>Control from iPhone or Android:</strong> Scan the Mac QR Hub with your iPhone Camera (Safari) or the Click-It Android app over Wi-Fi or Tailscale.</span></li>
           </ol>
         </div>
       </div>
@@ -2376,6 +2382,13 @@
           pLbl.textContent = 'Download APK';
           sBtn.href = 'https://github.com/rohitmandal2004/ControlX/releases/latest/download/Click-It-Setup.exe';
           sBtn.querySelector('span').textContent = 'Windows Installer';
+        }
+      } else if (detected === 'macos') {
+        var mBtn = document.getElementById('hero-primary-btn');
+        var mLbl = document.getElementById('hero-primary-label');
+        if (mBtn && mLbl) {
+          mBtn.href = 'https://github.com/rohitmandal2004/ControlX/releases/latest/download/Click-It-macOS.zip';
+          mLbl.textContent = 'Download for macOS';
         }
       }
 
@@ -2714,6 +2727,9 @@
             } else if (lower === 'click-it.apk') {
               var k = document.getElementById('apk-size');
               if (k) k.textContent = mb;
+            } else if (lower === 'click-it-macos.zip') {
+              var m = document.getElementById('mac-size');
+              if (m) m.textContent = mb;
             }
           });
         })

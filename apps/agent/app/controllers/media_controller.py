@@ -4,6 +4,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 import gc
 import logging
+import subprocess
 import sys
 from typing import Any, Callable, TypeVar
 
@@ -12,6 +13,7 @@ from app.controllers.input_controller import InputController
 logger = logging.getLogger("controlx.media")
 
 IS_WINDOWS = sys.platform == "win32"
+IS_MACOS = sys.platform == "darwin"
 T = TypeVar("T")
 
 
@@ -73,7 +75,39 @@ class MediaController:
             return _COM_WORKER.run(fn)
         return fn()
 
+    def _mac_osascript(self, script: str) -> str:
+        try:
+            res = subprocess.run(
+                ["osascript", "-e", script],
+                capture_output=True,
+                text=True,
+                timeout=2.5,
+                check=False,
+            )
+            return (res.stdout or "").strip()
+        except Exception:
+            return ""
+
+    def _mac_read_volume(self) -> tuple[int | None, bool | None]:
+        out = self._mac_osascript(
+            'set s to get volume settings\nreturn (output volume of s as text) & "," & (output muted of s as text)'
+        )
+        if "," in out:
+            parts = out.split(",", 1)
+            try:
+                return int(parts[0].strip()), parts[1].strip().lower() == "true"
+            except Exception:
+                pass
+        return None, None
+
     def _probe_capabilities(self) -> None:
+        if IS_MACOS:
+            vol, muted = self._mac_read_volume()
+            if vol is not None:
+                self._volume_supported = True
+                self._last_volume = vol
+                self._last_muted = muted
+            return
         if not IS_WINDOWS:
             return
 
@@ -136,6 +170,12 @@ class MediaController:
         muted = self._last_muted
         brightness = self._last_brightness
 
+        if IS_MACOS and self._volume_supported:
+            v, m = self._mac_read_volume()
+            if v is not None:
+                vol, muted = v, m
+                self._last_volume, self._last_muted = v, m
+
         if IS_WINDOWS and (self._volume_supported or self._brightness_supported):
             def _read() -> tuple[int | None, bool | None, int | None]:
                 v, m, b = vol, muted, brightness
@@ -174,7 +214,31 @@ class MediaController:
         }
 
     async def get_now_playing(self) -> dict[str, Any] | None:
-        """Query Windows SMTC for currently playing media metadata (title, artist, album, status, app)."""
+        """Query Windows SMTC or macOS Music/Spotify for currently playing media metadata."""
+        if IS_MACOS:
+            for app_name in ("Spotify", "Music"):
+                script = (
+                    f'if application "{app_name}" is running then\n'
+                    f'  tell application "{app_name}"\n'
+                    '    set st to player state as text\n'
+                    '    if st is "playing" or st is "paused" then\n'
+                    '      return st & "||" & (name of current track as text) & "||" & (artist of current track as text)\n'
+                    '    end if\n'
+                    '  end tell\n'
+                    'end if'
+                )
+                out = self._mac_osascript(script)
+                if "||" in out:
+                    parts = out.split("||", 2)
+                    if len(parts) == 3 and parts[1].strip():
+                        return {
+                            "title": parts[1].strip(),
+                            "artist": parts[2].strip(),
+                            "album": "",
+                            "status": "playing" if parts[0].strip().lower() == "playing" else "paused",
+                            "app": app_name,
+                        }
+            return None
         if not IS_WINDOWS:
             return None
         try:
@@ -239,6 +303,39 @@ class MediaController:
         if act not in key_mapping:
             raise ValueError(f"Unsupported media action: {action}")
 
+        if IS_MACOS:
+            if act == "mute":
+                cur_v, cur_m = self._mac_read_volume()
+                new_m = not bool(cur_m)
+                self._mac_osascript(f"set volume output muted {'true' if new_m else 'false'}")
+                self._last_muted = new_m
+                return {"action": act, "muted": new_m}
+            if act in ("volume_up", "volume_down"):
+                cur_v, _ = self._mac_read_volume()
+                base = cur_v if cur_v is not None else (self._last_volume or 50)
+                nxt = max(0, min(100, base + (6 if act == "volume_up" else -6)))
+                self._mac_osascript(f"set volume output volume {nxt}")
+                self._last_volume = nxt
+                return {"action": act, "volume": nxt}
+            if act == "fullscreen":
+                self.input_ctrl.press_shortcut(["ctrl", "win", "f"])
+                return {"action": act}
+            mac_cmd = {
+                "play_pause": "playpause",
+                "next": "next track",
+                "previous": "previous track",
+                "stop": "pause",
+            }.get(act)
+            if mac_cmd:
+                for app_name in ("Spotify", "Music"):
+                    res = self._mac_osascript(
+                        f'if application "{app_name}" is running then tell application "{app_name}" to {mac_cmd} & return "ok"'
+                    )
+                    if res:
+                        return {"action": act, "app": app_name}
+                self.input_ctrl.press_key("space")
+                return {"action": act}
+
         if act == "mute" and IS_WINDOWS and self._volume_supported:
             def _toggle_mute() -> bool:
                 ep = self._get_win_volume_interface()
@@ -259,6 +356,14 @@ class MediaController:
 
     def set_volume(self, level: int) -> dict[str, Any]:
         clamped = max(0, min(100, int(level)))
+        if IS_MACOS:
+            self._mac_osascript(
+                f"set volume output volume {clamped}" + (" without output muted" if clamped > 0 else "")
+            )
+            self._last_volume = clamped
+            if clamped > 0:
+                self._last_muted = False
+            return {"volume": clamped, "applied": True}
         if IS_WINDOWS and self._volume_supported:
             def _apply_vol() -> None:
                 ep = self._get_win_volume_interface()

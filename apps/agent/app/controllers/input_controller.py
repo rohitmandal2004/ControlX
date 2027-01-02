@@ -1,5 +1,5 @@
-"""Low-latency mouse and keyboard input controller using Win32 SendInput on Windows
-and a safe virtual driver on headless/non-Windows platforms.
+"""Low-latency mouse and keyboard input controller using Win32 SendInput on Windows,
+CoreGraphics Quartz on macOS, and a safe virtual driver on headless/dry-run platforms.
 """
 from __future__ import annotations
 
@@ -14,6 +14,31 @@ from typing import Any
 logger = logging.getLogger("controlx.input")
 
 IS_WINDOWS = sys.platform == "win32"
+IS_MACOS = sys.platform == "darwin"
+
+_Quartz: Any = None
+if IS_MACOS:
+    try:
+        import Quartz as _Quartz  # type: ignore[import-not-found]
+    except Exception as exc:
+        logger.warning("macOS Quartz unavailable (%s); falling back to virtual input.", exc)
+        _Quartz = None
+
+# macOS Hardware Virtual Keycodes (Carbon/HIToolbox Events.h)
+MAC_VK_MAP: dict[str, int] = {
+    "a": 0x00, "s": 0x01, "d": 0x02, "f": 0x03, "h": 0x04, "g": 0x05, "z": 0x06, "x": 0x07,
+    "c": 0x08, "v": 0x09, "b": 0x0B, "q": 0x0C, "w": 0x0D, "e": 0x0E, "r": 0x0F, "y": 0x10,
+    "t": 0x11, "1": 0x12, "2": 0x13, "3": 0x14, "4": 0x15, "6": 0x16, "5": 0x17, "=": 0x18,
+    "9": 0x19, "7": 0x1A, "-": 0x1B, "8": 0x1C, "0": 0x1D, "o": 0x1F, "u": 0x20, "i": 0x22,
+    "p": 0x23, "enter": 0x24, "return": 0x24, "l": 0x25, "j": 0x26, "k": 0x28, "n": 0x2D,
+    "m": 0x2E, "tab": 0x30, "space": 0x31, "backspace": 0x33, "escape": 0x35, "esc": 0x35,
+    "win": 0x37, "meta": 0x37, "super": 0x37, "cmd": 0x37, "command": 0x37,
+    "shift": 0x38, "capslock": 0x39, "alt": 0x3A, "option": 0x3A, "ctrl": 0x3B, "control": 0x3B,
+    "f5": 0x60, "f6": 0x61, "f7": 0x62, "f3": 0x63, "f8": 0x64, "f9": 0x65, "f11": 0x67,
+    "f10": 0x6D, "f12": 0x6F, "home": 0x73, "pageup": 0x74, "delete": 0x75, "f4": 0x76,
+    "end": 0x77, "f2": 0x78, "pagedown": 0x79, "f1": 0x7A,
+    "left": 0x7B, "right": 0x7C, "down": 0x7D, "up": 0x7E,
+}
 
 # Windows Virtual-Key Codes
 VK_MAP: dict[str, int] = {
@@ -140,7 +165,13 @@ class InputController:
         if not self._dry_run:
             _enable_windows_dpi_awareness()
         self._use_win32 = IS_WINDOWS and not self._dry_run
-        self.backend = "win32_sendinput" if self._use_win32 else "headless_virtual"
+        self._use_macos = IS_MACOS and _Quartz is not None and not self._dry_run
+        if self._use_win32:
+            self.backend = "win32_sendinput"
+        elif self._use_macos:
+            self.backend = "macos_quartz"
+        else:
+            self.backend = "headless_virtual"
         self._dragging = False
         self._drag_button = "left"
         self._rem_x = 0.0
@@ -149,6 +180,39 @@ class InputController:
         self._virtual_x = 960.0
         self._virtual_y = 540.0
         self._event_log: list[dict[str, Any]] = []
+
+    def _mac_cursor_pos(self) -> tuple[float, float]:
+        ev = _Quartz.CGEventCreate(None)
+        loc = _Quartz.CGEventGetLocation(ev)
+        return float(loc.x), float(loc.y)
+
+    def _mac_clamp_pos(self, x: float, y: float) -> tuple[float, float]:
+        try:
+            bounds = _Quartz.CGDisplayBounds(_Quartz.CGMainDisplayID())
+            max_x = max(1.0, float(bounds.size.width) - 1.0)
+            max_y = max(1.0, float(bounds.size.height) - 1.0)
+            return max(0.0, min(max_x, x)), max(0.0, min(max_y, y))
+        except Exception:
+            return max(0.0, x), max(0.0, y)
+
+    def _mac_post_mouse(self, ev_type: int, x: float, y: float, btn: int, click_count: int = 1) -> None:
+        ev = _Quartz.CGEventCreateMouseEvent(None, ev_type, (x, y), btn)
+        if click_count > 1:
+            _Quartz.CGEventSetIntegerValueField(ev, _Quartz.kCGMouseEventClickState, click_count)
+        _Quartz.CGEventPost(_Quartz.kCGHIDEventTap, ev)
+
+    def _mac_modifier_flags(self, mods: list[str]) -> int:
+        flags = 0
+        for m in mods:
+            if m in ("win", "meta", "super", "cmd", "command"):
+                flags |= _Quartz.kCGEventFlagMaskCommand
+            elif m in ("ctrl", "control"):
+                flags |= _Quartz.kCGEventFlagMaskControl
+            elif m in ("alt", "option"):
+                flags |= _Quartz.kCGEventFlagMaskAlternate
+            elif m == "shift":
+                flags |= _Quartz.kCGEventFlagMaskShift
+        return flags
 
     def _record_virtual(self, event: str, **kwargs: Any) -> None:
         self._event_log.append({"event": event, "ts": time.time(), **kwargs})
@@ -173,6 +237,21 @@ class InputController:
                     mi=MOUSEINPUT(dx=ix, dy=iy, mouseData=0, dwFlags=MOUSEEVENTF_MOVE, time=0, dwExtraInfo=None),
                 )
                 self._send_win32_inputs(inp)
+        elif self._use_macos:
+            if ix != 0 or iy != 0:
+                cx, cy = self._mac_cursor_pos()
+                nx, ny = self._mac_clamp_pos(cx + ix, cy + iy)
+                if self._dragging:
+                    ev_type = (
+                        _Quartz.kCGEventLeftMouseDragged
+                        if self._drag_button == "left"
+                        else _Quartz.kCGEventRightMouseDragged
+                    )
+                    btn = _Quartz.kCGMouseButtonLeft if self._drag_button == "left" else _Quartz.kCGMouseButtonRight
+                else:
+                    ev_type = _Quartz.kCGEventMouseMoved
+                    btn = _Quartz.kCGMouseButtonLeft
+                self._mac_post_mouse(ev_type, nx, ny, btn)
         else:
             self._virtual_x = max(0.0, self._virtual_x + dx)
             self._virtual_y = max(0.0, self._virtual_y + dy)
@@ -182,6 +261,9 @@ class InputController:
     def set_absolute_position(self, x: int, y: int) -> dict[str, Any]:
         if self._use_win32:
             ctypes.windll.user32.SetCursorPos(int(x), int(y))
+        elif self._use_macos:
+            nx, ny = self._mac_clamp_pos(float(x), float(y))
+            self._mac_post_mouse(_Quartz.kCGEventMouseMoved, nx, ny, _Quartz.kCGMouseButtonLeft)
         else:
             self._virtual_x = float(x)
             self._virtual_y = float(y)
@@ -205,6 +287,19 @@ class InputController:
                     INPUT(type=INPUT_MOUSE, mi=MOUSEINPUT(0, 0, 0, down_flag, 0, None)),
                     INPUT(type=INPUT_MOUSE, mi=MOUSEINPUT(0, 0, 0, up_flag, 0, None)),
                 )
+                if idx == 0 and double:
+                    time.sleep(0.04)
+        elif self._use_macos:
+            cx, cy = self._mac_cursor_pos()
+            down_ev, up_ev, qbtn = {
+                "left": (_Quartz.kCGEventLeftMouseDown, _Quartz.kCGEventLeftMouseUp, _Quartz.kCGMouseButtonLeft),
+                "right": (_Quartz.kCGEventRightMouseDown, _Quartz.kCGEventRightMouseUp, _Quartz.kCGMouseButtonRight),
+                "middle": (_Quartz.kCGEventOtherMouseDown, _Quartz.kCGEventOtherMouseUp, _Quartz.kCGMouseButtonCenter),
+            }[btn]
+            for idx in range(repeats):
+                cstate = idx + 1
+                self._mac_post_mouse(down_ev, cx, cy, qbtn, click_count=cstate)
+                self._mac_post_mouse(up_ev, cx, cy, qbtn, click_count=cstate)
                 if idx == 0 and double:
                     time.sleep(0.04)
         else:
@@ -235,6 +330,16 @@ class InputController:
                 )
             if events:
                 self._send_win32_inputs(*events)
+        elif self._use_macos:
+            if ix != 0 or iy != 0:
+                ev = _Quartz.CGEventCreateScrollWheelEvent(
+                    None,
+                    _Quartz.kCGScrollEventUnitPixel,
+                    2,
+                    max(-300, min(300, iy * 6)),
+                    max(-300, min(300, ix * 6)),
+                )
+                _Quartz.CGEventPost(_Quartz.kCGHIDEventTap, ev)
         else:
             self._record_virtual("mouse.scroll", dx=ix, dy=iy)
         return {"dx": ix, "dy": iy}
@@ -250,6 +355,15 @@ class InputController:
                 INPUT(type=INPUT_MOUSE, mi=MOUSEINPUT(0, 0, wheel_delta & 0xFFFFFFFF, MOUSEEVENTF_WHEEL, 0, None)),
                 INPUT(type=INPUT_KEYBOARD, ki=KEYBDINPUT(VK_MAP["ctrl"], 0, KEYEVENTF_KEYUP, 0, None)),
             )
+        elif self._use_macos:
+            # Cmd + (=) / Cmd + (-) works universally across Safari, Chrome, Preview, and macOS apps
+            keycode = MAC_VK_MAP["="] if step > 0 else MAC_VK_MAP["-"]
+            ev_down = _Quartz.CGEventCreateKeyboardEvent(None, keycode, True)
+            _Quartz.CGEventSetFlags(ev_down, _Quartz.kCGEventFlagMaskCommand)
+            ev_up = _Quartz.CGEventCreateKeyboardEvent(None, keycode, False)
+            _Quartz.CGEventSetFlags(ev_up, _Quartz.kCGEventFlagMaskCommand)
+            _Quartz.CGEventPost(_Quartz.kCGHIDEventTap, ev_down)
+            _Quartz.CGEventPost(_Quartz.kCGHIDEventTap, ev_up)
         else:
             self._record_virtual("mouse.zoom", delta=step)
         return {"delta": step}
@@ -274,6 +388,23 @@ class InputController:
                 if dx or dy:
                     self.move_relative(dx, dy)
                 self._send_win32_inputs(INPUT(type=INPUT_MOUSE, mi=MOUSEINPUT(0, 0, 0, up_flag, 0, None)))
+                self._dragging = False
+        elif self._use_macos:
+            down_ev = _Quartz.kCGEventLeftMouseDown if btn == "left" else _Quartz.kCGEventRightMouseDown
+            up_ev = _Quartz.kCGEventLeftMouseUp if btn == "left" else _Quartz.kCGEventRightMouseUp
+            qbtn = _Quartz.kCGMouseButtonLeft if btn == "left" else _Quartz.kCGMouseButtonRight
+            if state == "start":
+                self._dragging = True
+                self._drag_button = btn
+                cx, cy = self._mac_cursor_pos()
+                self._mac_post_mouse(down_ev, cx, cy, qbtn)
+            elif state == "move":
+                self.move_relative(dx, dy)
+            elif state == "end":
+                if dx or dy:
+                    self.move_relative(dx, dy)
+                cx, cy = self._mac_cursor_pos()
+                self._mac_post_mouse(up_ev, cx, cy, qbtn)
                 self._dragging = False
         else:
             if state == "start":
@@ -307,6 +438,19 @@ class InputController:
                     )
             if inputs:
                 self._send_win32_inputs(*inputs)
+        elif self._use_macos:
+            for ch in text:
+                if ch == "\n":
+                    self.press_key("enter")
+                elif ch == "\t":
+                    self.press_key("tab")
+                else:
+                    ev_down = _Quartz.CGEventCreateKeyboardEvent(None, 0, True)
+                    _Quartz.CGEventKeyboardSetUnicodeString(ev_down, len(ch), ch)
+                    ev_up = _Quartz.CGEventCreateKeyboardEvent(None, 0, False)
+                    _Quartz.CGEventKeyboardSetUnicodeString(ev_up, len(ch), ch)
+                    _Quartz.CGEventPost(_Quartz.kCGHIDEventTap, ev_down)
+                    _Quartz.CGEventPost(_Quartz.kCGHIDEventTap, ev_up)
         else:
             self._record_virtual("keyboard.text", text=text)
         return {"length": len(text)}
@@ -338,6 +482,17 @@ class InputController:
             for mvk in reversed(mod_vks):
                 events.append(INPUT(type=INPUT_KEYBOARD, ki=KEYBDINPUT(mvk, 0, KEYEVENTF_KEYUP, 0, None)))
             self._send_win32_inputs(*events)
+        elif self._use_macos:
+            mac_code = MAC_VK_MAP.get(norm_key)
+            if mac_code is not None:
+                flags = self._mac_modifier_flags(mods)
+                ev_down = _Quartz.CGEventCreateKeyboardEvent(None, mac_code, True)
+                ev_up = _Quartz.CGEventCreateKeyboardEvent(None, mac_code, False)
+                if flags:
+                    _Quartz.CGEventSetFlags(ev_down, flags)
+                    _Quartz.CGEventSetFlags(ev_up, flags)
+                _Quartz.CGEventPost(_Quartz.kCGHIDEventTap, ev_down)
+                _Quartz.CGEventPost(_Quartz.kCGHIDEventTap, ev_up)
         else:
             self._record_virtual("keyboard.key", key=norm_key, modifiers=mods)
         return {"key": norm_key, "modifiers": mods}
@@ -360,6 +515,22 @@ class InputController:
             for vk in reversed(vks):
                 events.append(INPUT(type=INPUT_KEYBOARD, ki=KEYBDINPUT(vk, 0, KEYEVENTF_KEYUP, 0, None)))
             self._send_win32_inputs(*events)
+        elif self._use_macos:
+            # Map common Windows desktop gestures cleanly to macOS equivalents
+            if norm_keys == ["win", "tab"]:
+                self.press_key("up", ["ctrl"])  # Mission Control on macOS
+            elif norm_keys == ["win", "d"]:
+                self.press_key("f11", [])  # Show Desktop on macOS
+            elif norm_keys == ["ctrl", "win", "right"]:
+                self.press_key("right", ["ctrl"])  # Next Space on macOS
+            elif norm_keys == ["ctrl", "win", "left"]:
+                self.press_key("left", ["ctrl"])  # Previous Space on macOS
+            else:
+                mod_names = {"ctrl", "control", "alt", "option", "shift", "win", "meta", "super", "cmd", "command"}
+                mods = [k for k in norm_keys if k in mod_names]
+                non_mods = [k for k in norm_keys if k not in mod_names]
+                primary = non_mods[-1] if non_mods else norm_keys[-1]
+                self.press_key(primary, mods)
         else:
             self._record_virtual("keyboard.shortcut", keys=norm_keys)
         return {"keys": norm_keys}

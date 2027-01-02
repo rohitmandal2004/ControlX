@@ -4,8 +4,9 @@ Click-It turns your smartphone into a low-latency, secure wireless remote contro
 
 - **Live Website:** https://rohitmandal2004.github.io/ControlX/
 - **Windows 1-Click Installer:** https://github.com/rohitmandal2004/ControlX/releases/latest/download/Click-It-Setup.exe
+- **macOS App (`Click-It.app`):** https://github.com/rohitmandal2004/ControlX/releases/latest/download/Click-It-macOS.zip
 - **Android Native App (APK):** https://github.com/rohitmandal2004/ControlX/releases/latest/download/Click-It.apk
-- **iPhone & iPad (iOS):** Scan your laptop QR code with the Camera app and tap **Share → Add to Home Screen** in Safari.
+- **iPhone & iPad (iOS):** Scan your Windows or Mac QR code with the Camera app and tap **Share → Add to Home Screen** in Safari.
 
 ## Capabilities
 

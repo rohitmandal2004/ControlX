@@ -17,25 +17,29 @@ import psutil
 logger = logging.getLogger("controlx.system")
 
 IS_WINDOWS = sys.platform == "win32"
+IS_MACOS = sys.platform == "darwin"
 
 # Strict server-side allowlist of approved applications (no arbitrary shell execution ever!)
 APPROVED_APPS: dict[str, dict[str, Any]] = {
     "notepad": {
-        "name": "Notepad",
+        "name": "Notepad / TextEdit",
         "category": "Productivity",
         "win_cmd": ["notepad.exe"],
+        "mac_cmd": ["open", "-a", "TextEdit"],
         "linux_cmd": ["gedit"],
     },
     "calc": {
         "name": "Calculator",
         "category": "Utilities",
         "win_cmd": ["calc.exe"],
+        "mac_cmd": ["open", "-a", "Calculator"],
         "linux_cmd": ["gnome-calculator"],
     },
     "explorer": {
-        "name": "File Explorer",
+        "name": "Files / Finder",
         "category": "System",
         "win_cmd": ["explorer.exe"],
+        "mac_cmd": ["open", "-a", "Finder"],
         "linux_cmd": ["xdg-open", "."],
     },
     "chrome": {
@@ -46,16 +50,18 @@ APPROVED_APPS: dict[str, dict[str, Any]] = {
             r"C:\Program Files\Google\Chrome\Application\chrome.exe",
             r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
         ],
+        "mac_cmd": ["open", "-a", "Google Chrome"],
         "linux_cmd": ["google-chrome"],
     },
     "edge": {
-        "name": "Microsoft Edge",
+        "name": "Edge / Safari",
         "category": "Browser",
         "win_cmd": ["msedge.exe"],
         "win_paths": [
             r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
             r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
         ],
+        "mac_cmd": ["open", "-a", "Safari"],
         "linux_cmd": ["microsoft-edge"],
     },
     "firefox": {
@@ -63,16 +69,18 @@ APPROVED_APPS: dict[str, dict[str, Any]] = {
         "category": "Browser",
         "win_cmd": ["firefox.exe"],
         "win_paths": [r"C:\Program Files\Mozilla Firefox\firefox.exe"],
+        "mac_cmd": ["open", "-a", "Firefox"],
         "linux_cmd": ["firefox"],
     },
     "powerpoint": {
-        "name": "Microsoft PowerPoint",
+        "name": "PowerPoint / Keynote",
         "category": "Presentation",
         "win_cmd": ["powerpnt.exe"],
         "win_paths": [
             r"C:\Program Files\Microsoft Office\root\Office16\POWERPNT.EXE",
             r"C:\Program Files (x86)\Microsoft Office\root\Office16\POWERPNT.EXE",
         ],
+        "mac_cmd": ["open", "-a", "Keynote"],
         "linux_cmd": ["libreoffice", "--impress"],
     },
     "vscode": {
@@ -83,6 +91,7 @@ APPROVED_APPS: dict[str, dict[str, Any]] = {
             r"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe",
             r"C:\Program Files\Microsoft VS Code\Code.exe",
         ],
+        "mac_cmd": ["open", "-a", "Visual Studio Code"],
         "linux_cmd": ["code"],
     },
     "spotify": {
@@ -92,6 +101,7 @@ APPROVED_APPS: dict[str, dict[str, Any]] = {
         "win_paths": [
             r"%APPDATA%\Spotify\Spotify.exe",
         ],
+        "mac_cmd": ["open", "-a", "Spotify"],
         "linux_cmd": ["spotify"],
     },
     "vlc": {
@@ -99,12 +109,14 @@ APPROVED_APPS: dict[str, dict[str, Any]] = {
         "category": "Media",
         "win_cmd": ["vlc.exe"],
         "win_paths": [r"C:\Program Files\VideoLAN\VLC\vlc.exe"],
+        "mac_cmd": ["open", "-a", "VLC"],
         "linux_cmd": ["vlc"],
     },
     "taskmgr": {
-        "name": "Task Manager",
+        "name": "Task Manager / Activity Monitor",
         "category": "System",
         "win_cmd": ["taskmgr.exe"],
+        "mac_cmd": ["open", "-a", "Activity Monitor"],
         "linux_cmd": ["gnome-system-monitor"],
     },
 }
@@ -258,6 +270,8 @@ class SystemController:
                     cmd = [exe] + meta["win_cmd"][1:]
                 else:
                     cmd = meta["win_cmd"]
+        elif IS_MACOS and "mac_cmd" in meta:
+            cmd = list(meta["mac_cmd"])
         else:
             exe = shutil.which(meta["linux_cmd"][0])
             if not exe:
@@ -288,14 +302,25 @@ class SystemController:
         if not confirmed:
             raise PermissionError("Explicit user confirmation is required for power operations.")
 
-        if self.power_dry_run or not IS_WINDOWS:
-            logger.info("Power action '%s' acknowledged (dry_run=%s, windows=%s)", act, self.power_dry_run, IS_WINDOWS)
+        if self.power_dry_run or (not IS_WINDOWS and not IS_MACOS):
+            logger.info("Power action '%s' acknowledged (dry_run=%s, platform=%s)", act, self.power_dry_run, sys.platform)
             return {
                 "action": act,
                 "executed": False,
                 "dry_run": True,
-                "message": f"Power action '{act}' validated (not executed on non-Windows/dry-run host).",
+                "message": f"Power action '{act}' validated (not executed on dry-run/unsupported host).",
             }
+
+        if IS_MACOS:
+            if act == "lock":
+                subprocess.Popen(["pmset", "displaysleepnow"], shell=False)
+            elif act == "sleep":
+                subprocess.Popen(["pmset", "sleepnow"], shell=False)
+            elif act == "restart":
+                subprocess.Popen(["osascript", "-e", 'tell application "System Events" to restart'], shell=False)
+            elif act == "shutdown":
+                subprocess.Popen(["osascript", "-e", 'tell application "System Events" to shut down'], shell=False)
+            return {"action": act, "executed": True}
 
         if act == "lock":
             ctypes.windll.user32.LockWorkStation()

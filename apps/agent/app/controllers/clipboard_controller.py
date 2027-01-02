@@ -1,9 +1,10 @@
-"""Native Windows Unicode clipboard controller (zero external dependencies)."""
+"""Native Windows & macOS Unicode clipboard controller (zero external dependencies)."""
 from __future__ import annotations
 
 import ctypes
 import logging
 import os
+import subprocess
 import sys
 import time
 from typing import Any
@@ -13,6 +14,7 @@ from app.controllers.input_controller import InputController
 logger = logging.getLogger("controlx.clipboard")
 
 IS_WINDOWS = sys.platform == "win32"
+IS_MACOS = sys.platform == "darwin"
 CF_UNICODETEXT = 13
 GMEM_MOVEABLE = 0x0002
 MAX_CLIPBOARD_CHARS = 50_000
@@ -51,6 +53,7 @@ class ClipboardController:
         self.input_ctrl = input_ctrl
         self._dry_run = os.environ.get("CONTROLX_INPUT_DRY_RUN", "false").lower() == "true"
         self._use_win32 = IS_WINDOWS and not self._dry_run
+        self._use_macos = IS_MACOS and not self._dry_run
         self._virtual_text = ""
 
     def _open_clipboard_retry(self) -> bool:
@@ -61,6 +64,14 @@ class ClipboardController:
         return False
 
     def get_text(self) -> dict[str, Any]:
+        if self._use_macos:
+            try:
+                res = subprocess.run(["pbpaste"], capture_output=True, text=True, timeout=2.0, check=False)
+                text = (res.stdout or "")[:MAX_CLIPBOARD_CHARS]
+                return {"text": text, "length": len(text)}
+            except Exception as exc:
+                logger.debug("macOS pbpaste failed: %s", exc)
+                return {"text": "", "length": 0}
         if not self._use_win32:
             return {"text": self._virtual_text, "length": len(self._virtual_text)}
 
@@ -92,6 +103,13 @@ class ClipboardController:
     def set_text(self, text: str, paste: bool = False) -> dict[str, Any]:
         if len(text) > MAX_CLIPBOARD_CHARS:
             raise ValueError(f"Clipboard text exceeds maximum of {MAX_CLIPBOARD_CHARS} characters.")
+
+        if self._use_macos:
+            subprocess.run(["pbcopy"], input=text, text=True, timeout=2.0, check=False)
+            if paste:
+                time.sleep(0.03)
+                self.input_ctrl.press_shortcut(["win", "v"])
+            return {"length": len(text), "pasted": bool(paste)}
 
         if not self._use_win32:
             self._virtual_text = text

@@ -70,7 +70,7 @@ def main() -> None:
     uv_config = uvicorn.Config(app, **uv_kwargs)  # type: ignore[arg-type]
     server = uvicorn.Server(uv_config)
 
-    if args.open_pair:
+    if args.open_pair or (sys.platform == "darwin" and getattr(sys, "frozen", False)):
         _open_pairing_when_ready(app)
 
     try:
