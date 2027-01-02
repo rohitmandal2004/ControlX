@@ -1,9 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { Wifi, Shield, CheckCircle2, AlertCircle, Loader2, ChevronLeft, Lock, QrCode, Camera, Radar } from 'lucide-react';
+import {
+  Wifi,
+  Shield,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  ChevronLeft,
+  Lock,
+  QrCode,
+  Camera,
+  Radar,
+} from 'lucide-react';
 import { QrPairingPrefill, useControlX } from '../contexts/ControlXContext';
 import { AgentDiagnostics, confirmPairing, fetchDiagnostics } from '../services/controlxClient';
-import { IOSSwitch } from '../components/IOSControls';
+import { IOSSegmentedControl, IOSSwitch } from '../components/IOSControls';
 import { QrScannerModal } from '../components/QrScannerModal';
+import { ControlXLogo } from '../components/ControlXLogo';
 import { DiscoveredLaptop, discoverLaptopsOnLan, hasNativeAndroidBridge } from '../services/nativeBridge';
 
 function detectSmartphoneName(): string {
@@ -187,32 +199,36 @@ export const PairingPage: React.FC = () => {
 
   return (
     <div className="safe-pt safe-pb min-h-full px-5 py-6">
+      {/* Native iOS Top Navigation */}
       <div className="mb-5 flex items-center justify-between">
         <button
           type="button"
           onClick={() => setScreen(connectionConfig ? 'dashboard' : 'welcome')}
-          className="ios-press inline-flex min-h-[44px] items-center gap-0.5 text-[15px] font-medium text-[#0A84FF]"
+          className="ios-press -ml-1.5 inline-flex min-h-[44px] items-center gap-0.5 text-[16px] font-medium text-[#0A84FF]"
         >
           <ChevronLeft className="h-5 w-5" />
           <span>Back</span>
         </button>
-        <span className="text-[13px] font-semibold text-white/55">Pair Device</span>
+        <div className="flex items-center gap-2">
+          <ControlXLogo className="h-7 w-7" />
+          <span className="text-[14px] font-semibold tracking-[-0.015em] text-white/75">Pair Device</span>
+        </div>
       </div>
 
       <div className="space-y-4">
         <div>
-          <h1 className="ios-title-lg text-[28px] text-white">Pair Laptop</h1>
-          <p className="mt-1 text-[13px] leading-relaxed text-white/55">
-            Scan the QR code from your Windows ControlX Hub or enter the IP and 6-digit PIN below.
+          <h1 className="ios-title-lg text-[30px] text-white">Pair Laptop</h1>
+          <p className="mt-1 text-[14px] leading-relaxed text-white/55">
+            Scan the QR code from your Windows ControlX Hub or enter the IP and 6-digit PIN.
           </p>
         </div>
 
-        {/* Primary Scan QR Button inside App */}
-        <div className="flex gap-2">
+        {/* Primary Scan QR Button */}
+        <div className="flex gap-2.5">
           <button
             type="button"
             onClick={() => setScannerOpen(true)}
-            className="ios-press flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-[14px] bg-[#0A84FF] px-4 text-[15px] font-semibold text-white"
+            className="ios-btn-primary ios-press flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-[15px] px-4 text-[15px] font-semibold"
           >
             <Camera className="h-5 w-5" />
             <span>Scan QR Code</span>
@@ -222,9 +238,13 @@ export const PairingPage: React.FC = () => {
               type="button"
               onClick={handleDiscoverLan}
               disabled={discovering}
-              className="ios-press inline-flex min-h-[52px] items-center justify-center gap-1.5 rounded-[14px] border border-white/10 bg-[#1C1C1E] px-4 text-[13px] font-semibold text-white"
+              className="ios-card ios-press inline-flex min-h-[52px] items-center justify-center gap-1.5 rounded-[15px] px-4 text-[13.5px] font-semibold text-white"
             >
-              {discovering ? <Loader2 className="h-4 w-4 animate-spin text-[#0A84FF]" /> : <Radar className="h-4 w-4 text-[#0A84FF]" />}
+              {discovering ? (
+                <Loader2 className="h-4 w-4 animate-spin text-[#0A84FF]" />
+              ) : (
+                <Radar className="h-4 w-4 text-[#0A84FF]" />
+              )}
               <span>Find</span>
             </button>
           )}
@@ -244,52 +264,40 @@ export const PairingPage: React.FC = () => {
                     setUseTls(false);
                   }
                 }}
-                className="ios-press flex w-full items-center justify-between px-4 py-3 text-left"
+                className="ios-press flex w-full items-center justify-between px-4 py-3.5 text-left"
               >
                 <div>
-                  <div className="text-[14px] font-semibold text-white">{item.hostname}</div>
-                  <div className="font-mono-num text-[11px] text-white/55">
+                  <div className="text-[15px] font-semibold text-white">{item.hostname}</div>
+                  <div className="font-mono-num text-[12px] text-white/50">
                     {item.lan_ip}:{item.port}
                   </div>
                 </div>
-                <span className="text-[12px] font-semibold text-[#0A84FF]">Select</span>
+                <span className="rounded-full bg-[#0A84FF]/15 px-3 py-1 text-[12px] font-semibold text-[#0A84FF]">
+                  Select
+                </span>
               </button>
             ))}
           </div>
         )}
 
         {qrPrefill?.pin && (
-          <div className="flex items-center gap-3 rounded-[14px] border border-[#30D158]/30 bg-[#30D158]/12 px-4 py-3 text-[13px] text-emerald-100">
+          <div className="flex items-center gap-3 rounded-[16px] border border-[#30D158]/30 bg-[#30D158]/12 px-4 py-3 text-[13px] text-emerald-100">
             <QrCode className="h-5 w-5 shrink-0 text-[#30D158]" />
-            <span>QR ready — tap <strong>Pair &amp; Connect</strong> below.</span>
+            <span>
+              QR ready — tap <strong>Pair &amp; Connect</strong> below.
+            </span>
           </div>
         )}
 
         {/* Native iOS Segmented Control */}
-        <div className="grid grid-cols-2 rounded-[10px] bg-[#1C1C1E] p-[3px]">
-          {(
-            [
-              { id: 'local', label: 'Local Wi-Fi', icon: Wifi },
-              { id: 'remote', label: 'Tailscale / WG', icon: Shield },
-            ] as const
-          ).map((item) => {
-            const Icon = item.icon;
-            const active = mode === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setMode(item.id)}
-                className={`flex min-h-[36px] items-center justify-center gap-1.5 rounded-[8px] text-[13px] font-semibold transition-colors ${
-                  active ? 'bg-[#3A3A3C] text-white' : 'text-white/55'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <IOSSegmentedControl
+          value={mode}
+          onChange={setMode}
+          options={[
+            { id: 'local', label: 'Local Wi-Fi', icon: <Wifi className="h-3.5 w-3.5" /> },
+            { id: 'remote', label: 'Tailscale / WG', icon: <Shield className="h-3.5 w-3.5" /> },
+          ]}
+        />
 
         <form onSubmit={handlePair} className="space-y-4">
           <div className="ios-card space-y-4 p-4">
@@ -303,7 +311,7 @@ export const PairingPage: React.FC = () => {
                   value={host}
                   onChange={(e) => setHost(e.target.value)}
                   placeholder={mode === 'local' ? '192.168.1.42' : '100.88.12.34'}
-                  className="font-mono-num min-h-[44px] w-full rounded-[12px] bg-[#2C2C2E] px-3.5 text-[15px] text-white outline-none focus:ring-2 focus:ring-[#0A84FF]"
+                  className="font-mono-num min-h-[44px] w-full rounded-[12px] border border-white/[0.06] bg-[#262629] px-3.5 text-[15px] text-white outline-none placeholder:text-white/30 focus:border-[#0A84FF] focus:ring-2 focus:ring-[#0A84FF]/35"
                   required
                 />
               </div>
@@ -313,7 +321,7 @@ export const PairingPage: React.FC = () => {
                   type="number"
                   value={port}
                   onChange={(e) => setPort(e.target.value)}
-                  className="font-mono-num min-h-[44px] w-full rounded-[12px] bg-[#2C2C2E] px-3 text-[15px] text-white outline-none focus:ring-2 focus:ring-[#0A84FF]"
+                  className="font-mono-num min-h-[44px] w-full rounded-[12px] border border-white/[0.06] bg-[#262629] px-3 text-[15px] text-white outline-none focus:border-[#0A84FF] focus:ring-2 focus:ring-[#0A84FF]/35"
                   required
                 />
               </div>
@@ -321,8 +329,8 @@ export const PairingPage: React.FC = () => {
 
             <div className="flex items-center justify-between border-t border-white/[0.08] pt-3.5">
               <div>
-                <div className="text-[14px] font-medium text-white">HTTPS / WSS (TLS)</div>
-                <div className="text-[11px] text-white/45">Enable for Tailscale HTTPS</div>
+                <div className="text-[14.5px] font-medium text-white">HTTPS / WSS (TLS)</div>
+                <div className="text-[12px] text-white/45">Enable for Tailscale HTTPS</div>
               </div>
               <IOSSwitch checked={useTls} onChange={setUseTls} ariaLabel="Use TLS" />
             </div>
@@ -331,21 +339,23 @@ export const PairingPage: React.FC = () => {
               type="button"
               onClick={handleTestConnection}
               disabled={checking}
-              className="ios-press flex min-h-[42px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#2C2C2E] text-[13px] font-semibold text-white"
+              className="ios-press flex min-h-[42px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#2C2C2E] text-[13.5px] font-semibold text-white"
             >
               {checking ? <Loader2 className="h-4 w-4 animate-spin text-[#0A84FF]" /> : null}
               <span>{checking ? 'Checking...' : 'Test Reachability'}</span>
             </button>
 
             {diagnostics && (
-              <div className="rounded-[12px] border border-[#30D158]/30 bg-[#30D158]/10 p-3 text-xs text-emerald-100">
+              <div className="rounded-[14px] border border-[#30D158]/28 bg-[#30D158]/10 p-3 text-xs text-emerald-100">
                 <div className="flex items-center gap-2 font-semibold text-[#30D158]">
                   <CheckCircle2 className="h-4 w-4" />
                   <span>Found {diagnostics.hostname}</span>
                 </div>
                 <div className="font-mono-num mt-1 space-y-0.5 text-[11px] text-white/70">
                   <div>Mode: {diagnostics.client_network_mode}</div>
-                  {diagnostics.interfaces.primary_lan_ip && <div>LAN: {diagnostics.interfaces.primary_lan_ip}</div>}
+                  {diagnostics.interfaces.primary_lan_ip && (
+                    <div>LAN: {diagnostics.interfaces.primary_lan_ip}</div>
+                  )}
                   {diagnostics.interfaces.primary_tailscale_ip && (
                     <div>Tailscale: {diagnostics.interfaces.primary_tailscale_ip}</div>
                   )}
@@ -363,7 +373,7 @@ export const PairingPage: React.FC = () => {
                 onChange={(e) => setDeviceName(e.target.value)}
                 maxLength={64}
                 placeholder="iPhone / Android"
-                className="min-h-[44px] w-full rounded-[12px] bg-[#2C2C2E] px-3.5 text-[15px] text-white outline-none focus:ring-2 focus:ring-[#0A84FF]"
+                className="min-h-[44px] w-full rounded-[12px] border border-white/[0.06] bg-[#262629] px-3.5 text-[15px] text-white outline-none placeholder:text-white/30 focus:border-[#0A84FF] focus:ring-2 focus:ring-[#0A84FF]/35"
                 required
               />
             </div>
@@ -377,14 +387,14 @@ export const PairingPage: React.FC = () => {
                 value={pin}
                 onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 placeholder="000000"
-                className="font-mono-num min-h-[56px] w-full rounded-[14px] bg-[#2C2C2E] px-4 text-center text-[26px] font-bold tracking-[0.4em] text-[#0A84FF] outline-none focus:ring-2 focus:ring-[#0A84FF]"
+                className="font-mono-num min-h-[58px] w-full rounded-[14px] border border-white/[0.08] bg-[#262629] px-4 text-center text-[28px] font-bold tracking-[0.42em] text-[#0A84FF] outline-none placeholder:text-white/18 focus:border-[#0A84FF] focus:ring-2 focus:ring-[#0A84FF]/35"
                 required
               />
             </div>
           </div>
 
           {error && (
-            <div className="flex items-start gap-2.5 rounded-[14px] border border-[#FF453A]/30 bg-[#FF453A]/15 p-3.5 text-xs text-red-100">
+            <div className="flex items-start gap-2.5 rounded-[14px] border border-[#FF453A]/30 bg-[#FF453A]/14 p-3.5 text-[12.5px] text-red-100">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FF453A]" />
               <span>{error}</span>
             </div>
@@ -393,9 +403,13 @@ export const PairingPage: React.FC = () => {
           <button
             type="submit"
             disabled={pairing}
-            className="ios-press flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-[#2C2C2E] border border-white/10 px-6 text-[15px] font-semibold text-white disabled:opacity-55"
+            className="ios-card ios-press flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[15px] px-6 text-[15.5px] font-semibold text-white disabled:opacity-55"
           >
-            {pairing ? <Loader2 className="h-4.5 w-4.5 animate-spin text-[#0A84FF]" /> : <Lock className="h-4 w-4 text-[#0A84FF]" />}
+            {pairing ? (
+              <Loader2 className="h-4.5 w-4.5 animate-spin text-[#0A84FF]" />
+            ) : (
+              <Lock className="h-4 w-4 text-[#0A84FF]" />
+            )}
             <span>{pairing ? 'Verifying PIN...' : 'Pair & Connect'}</span>
           </button>
         </form>

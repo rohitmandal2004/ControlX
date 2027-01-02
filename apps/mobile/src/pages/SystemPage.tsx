@@ -43,6 +43,20 @@ export const SystemPage: React.FC = () => {
     loadSystemLists();
   }, [loadSystemLists]);
 
+  useEffect(() => {
+    if (!pendingPower) return;
+    const closer = () => {
+      setPendingPower(null);
+      return true;
+    };
+    window.__controlxCloseModal = closer;
+    return () => {
+      if (window.__controlxCloseModal === closer) {
+        window.__controlxCloseModal = null;
+      }
+    };
+  }, [pendingPower]);
+
   const handleLaunchApp = async (app: ApprovedApp) => {
     setFeedback(null);
     try {
@@ -80,7 +94,7 @@ export const SystemPage: React.FC = () => {
   return (
     <div className="space-y-4">
       {feedback && (
-        <div className="rounded-[14px] border border-[#0A84FF]/30 bg-[#0A84FF]/14 px-4 py-3 text-[13px] text-sky-100">
+        <div className="rounded-[15px] border border-[#0A84FF]/28 bg-[#0A84FF]/14 px-4 py-3 text-[13px] text-sky-100">
           {feedback}
         </div>
       )}
@@ -88,14 +102,14 @@ export const SystemPage: React.FC = () => {
       {/* Telemetry Cards */}
       <section className="grid grid-cols-2 gap-3">
         <div className="ios-card p-4">
-          <div className="flex items-center gap-2 text-[12px] text-white/55">
+          <div className="flex items-center gap-2 text-[12.5px] font-medium text-white/55">
             <Cpu className="h-4 w-4 text-[#0A84FF]" />
             <span>CPU Load</span>
           </div>
-          <div className="font-mono-num mt-2 text-[24px] font-bold tracking-tight text-white">
+          <div className="font-mono-num mt-2 text-[26px] font-bold tracking-tight text-white">
             {telemetry ? `${telemetry.cpu_percent}%` : '--'}
           </div>
-          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#2C2C2E]">
+          <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
             <div
               className="h-full rounded-full bg-[#0A84FF] transition-[width] duration-200"
               style={{ width: `${Math.min(100, telemetry?.cpu_percent ?? 0)}%` }}
@@ -104,14 +118,20 @@ export const SystemPage: React.FC = () => {
         </div>
 
         <div className="ios-card p-4">
-          <div className="flex items-center gap-2 text-[12px] text-white/55">
-            <HardDrive className="h-4 w-4 text-white/70" />
+          <div className="flex items-center gap-2 text-[12.5px] font-medium text-white/55">
+            <HardDrive className="h-4 w-4 text-[#30D158]" />
             <span>Memory</span>
           </div>
-          <div className="font-mono-num mt-2 text-[24px] font-bold tracking-tight text-white">
+          <div className="font-mono-num mt-2 text-[26px] font-bold tracking-tight text-white">
             {telemetry ? `${telemetry.memory_percent}%` : '--'}
           </div>
-          <div className="font-mono-num mt-1 text-[11px] text-white/50">
+          <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+            <div
+              className="h-full rounded-full bg-[#30D158] transition-[width] duration-200"
+              style={{ width: `${Math.min(100, telemetry?.memory_percent ?? 0)}%` }}
+            />
+          </div>
+          <div className="font-mono-num mt-1.5 text-[11px] text-white/48">
             {telemetry ? `${telemetry.memory_used_gb} / ${telemetry.memory_total_gb} GB` : '--'}
           </div>
         </div>
@@ -120,7 +140,7 @@ export const SystemPage: React.FC = () => {
       {/* Power Controls */}
       <section className="ios-card p-4">
         <h2 className="ios-section-label mb-3">Power Controls</h2>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2.5">
           {[
             { id: 'lock' as PowerAction, label: 'Lock PC', icon: Lock, tone: 'text-white bg-[#2C2C2E]' },
             { id: 'sleep' as PowerAction, label: 'Sleep', icon: Moon, tone: 'text-[#0A84FF] bg-[#0A84FF]/15' },
@@ -133,7 +153,7 @@ export const SystemPage: React.FC = () => {
                 key={btn.id}
                 type="button"
                 onClick={() => setPendingPower(btn.id)}
-                className={`ios-press flex min-h-[46px] items-center justify-center gap-2 rounded-[14px] text-[13px] font-semibold ${btn.tone}`}
+                className={`ios-press flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] text-[13.5px] font-semibold ${btn.tone}`}
               >
                 <Icon className="h-4 w-4" />
                 <span>{btn.label}</span>
@@ -147,7 +167,7 @@ export const SystemPage: React.FC = () => {
       <section className="ios-card p-4">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="ios-section-label">Quick Launch</h2>
-          <span className="text-[11px] text-white/40">Allowlisted</span>
+          <span className="text-[11px] font-medium text-white/40">Allowlisted</span>
         </div>
         <div className="grid grid-cols-2 gap-2">
           {approvedApps.map((app) => (
@@ -155,7 +175,7 @@ export const SystemPage: React.FC = () => {
               key={app.id}
               type="button"
               onClick={() => handleLaunchApp(app)}
-              className="ios-press flex min-h-[42px] items-center justify-between rounded-[12px] bg-[#2C2C2E] px-3 text-left text-[13px] font-medium text-white"
+              className="ios-press flex min-h-[44px] items-center justify-between rounded-[13px] bg-[#2C2C2E] px-3.5 text-left text-[13.5px] font-medium text-white"
             >
               <span className="truncate">{app.name}</span>
               <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#0A84FF]" />
@@ -179,8 +199,8 @@ export const SystemPage: React.FC = () => {
                 key={w.handle}
                 type="button"
                 onClick={() => handleSwitchWindow(w)}
-                className={`ios-press flex min-h-[46px] w-full items-center justify-between px-4 text-left text-[13px] ${
-                  w.is_active ? 'bg-[#0A84FF]/15 text-white' : 'text-white/85'
+                className={`ios-press flex min-h-[48px] w-full items-center justify-between px-4 text-left text-[13.5px] ${
+                  w.is_active ? 'bg-[#0A84FF]/14 text-white' : 'text-white/85'
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2.5">
@@ -204,14 +224,14 @@ export const SystemPage: React.FC = () => {
               refreshTelemetry();
               loadSystemLists();
             }}
-            className="ios-press text-[12px] font-semibold text-[#0A84FF]"
+            className="ios-press text-[12.5px] font-semibold text-[#0A84FF]"
           >
             Refresh
           </button>
         </div>
         <div className="divide-y divide-white/[0.07]">
           {runningApps.slice(0, 8).map((proc) => (
-            <div key={proc.pid} className="flex items-center justify-between px-4 py-2.5 text-[13px]">
+            <div key={proc.pid} className="flex items-center justify-between px-4 py-3 text-[13.5px]">
               <span className="truncate text-white/90">{proc.name}</span>
               <span className="font-mono-num shrink-0 text-[12px] text-white/50">{proc.memory_mb} MB</span>
             </div>
@@ -219,24 +239,24 @@ export const SystemPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Native iOS Action Sheet */}
+      {/* Authentic Frosted iOS Action Sheet */}
       {pendingPower && (
         <div
           onClick={() => setPendingPower(null)}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 pb-6"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-3 pb-7 backdrop-blur-[2px]"
         >
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md space-y-2.5">
-            <div className="ios-card overflow-hidden text-center">
-              <div className="border-b border-white/[0.09] px-5 py-4">
-                <div className="text-[13px] font-semibold capitalize text-white">Confirm {pendingPower}</div>
-                <p className="mt-1 text-[12px] text-white/55">
+          <div onClick={(e) => e.stopPropagation()} className="ios-sheet-rise w-full max-w-md space-y-2.5">
+            <div className="ios-sheet overflow-hidden rounded-[20px] text-center">
+              <div className="border-b border-white/[0.1] px-5 py-4">
+                <div className="text-[13.5px] font-semibold capitalize text-white">Confirm {pendingPower}</div>
+                <p className="mt-1 text-[12.5px] text-white/55">
                   This will immediately {pendingPower} your Windows laptop.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={confirmPowerAction}
-                className="ios-press flex min-h-[54px] w-full items-center justify-center text-[17px] font-semibold capitalize text-[#FF453A]"
+                className="ios-press flex min-h-[56px] w-full items-center justify-center text-[17px] font-semibold capitalize text-[#FF453A]"
               >
                 {pendingPower} Laptop
               </button>
@@ -244,7 +264,7 @@ export const SystemPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setPendingPower(null)}
-              className="ios-card ios-press flex min-h-[54px] w-full items-center justify-center text-[17px] font-semibold text-[#0A84FF]"
+              className="ios-sheet ios-press flex min-h-[56px] w-full items-center justify-center rounded-[20px] text-[17px] font-semibold text-[#0A84FF]"
             >
               Cancel
             </button>

@@ -167,16 +167,19 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
       display: flex; align-items: center; justify-content: space-between; gap: 14px;
       margin-bottom: 20px; flex-wrap: wrap;
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 14px; }
     .logo {
-      width: 44px; height: 44px; display: block; flex-shrink: 0;
+      width: 56px; height: 56px; display: block; flex-shrink: 0;
+      filter: drop-shadow(0 6px 16px rgba(0,0,0,0.55));
     }
     .logo svg { width: 100%; height: 100%; display: block; }
-    h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.025em; }
+    h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.03em; }
     .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
     .pill {
-      display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px;
-      border-radius: 999px; background: var(--surface); border: 1px solid var(--border);
+      display: inline-flex; align-items: center; gap: 8px; padding: 9px 15px;
+      border-radius: 999px; background: var(--surface);
+      border: 0.5px solid rgba(255,255,255,0.1);
+      box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.12);
       font-size: 13px; font-weight: 600;
     }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.3); }
@@ -191,18 +194,25 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
     .grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 18px; }
     @media (max-width: 740px) { .grid { grid-template-columns: 1fr; } }
     .card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
-      padding: 22px;
+      background: linear-gradient(180deg, #202023 0%, #19191C 100%);
+      border: 0.5px solid rgba(255,255,255,0.1);
+      box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.12), 0 12px 32px rgba(0,0,0,0.45);
+      border-radius: 22px;
+      padding: 24px;
     }
     .step-bar {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px;
-      border-radius: 12px; background: var(--elevated); margin-bottom: 16px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px;
+      border-radius: 12px; background: rgba(118,118,128,0.24); margin-bottom: 16px;
     }
     .step-btn {
       padding: 10px 12px; border-radius: 9px; border: none; background: transparent;
       color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease;
     }
-    .step-btn.active { background: var(--blue); color: #FFFFFF; }
+    .step-btn.active {
+      background: var(--blue); color: #FFFFFF;
+      box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.28), 0 2px 8px rgba(10,132,255,0.28);
+    }
     .qr-title { text-align: center; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; margin: 4px 0 6px; }
     .qr-desc { text-align: center; font-size: 13px; color: var(--muted); margin: 0 0 14px; line-height: 1.45; }
     .qr-box {
@@ -288,14 +298,59 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
       <div class="brand">
         <div class="logo">
           <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <rect x="2" y="2" width="60" height="60" rx="15" fill="#1C1C1E" stroke="#3A3A3C" stroke-width="2"/>
-            <rect x="11" y="13" width="38" height="26" rx="4.5" fill="#0A84FF" fill-opacity="0.16" stroke="#E5E5EA" stroke-width="2.6"/>
-            <path d="M24 44H35" stroke="#8E8E93" stroke-width="2.8" stroke-linecap="round"/>
-            <path d="M29.5 39V44" stroke="#8E8E93" stroke-width="2.6" stroke-linecap="round"/>
-            <path d="M35 19V23.2" stroke="#0A84FF" stroke-width="2.6" stroke-linecap="round"/>
-            <path d="M27.2 21.6L30.2 24.6" stroke="#0A84FF" stroke-width="2.6" stroke-linecap="round"/>
-            <path d="M25.2 29.2H29.4" stroke="#0A84FF" stroke-width="2.6" stroke-linecap="round"/>
-            <path d="M35 28.5L35 49.5L40.4 44.3L44.2 51.8L48 49.9L44.3 42.6L51 42L35 28.5Z" fill="#FFFFFF" stroke="#1C1C1E" stroke-width="2.2" stroke-linejoin="round"/>
+            <defs>
+              <linearGradient id="cx-bg" x1="32" y1="2" x2="32" y2="62" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#26262A"/>
+                <stop offset="50%" stop-color="#161619"/>
+                <stop offset="100%" stop-color="#0C0C0E"/>
+              </linearGradient>
+              <linearGradient id="cx-rim" x1="32" y1="2" x2="32" y2="62" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.26"/>
+                <stop offset="30%" stop-color="#FFFFFF" stop-opacity="0.08"/>
+                <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.03"/>
+              </linearGradient>
+              <linearGradient id="cx-frame" x1="32" y1="11" x2="32" y2="41" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#E5E5EA"/>
+                <stop offset="50%" stop-color="#B8B8BE"/>
+                <stop offset="100%" stop-color="#7C7C82"/>
+              </linearGradient>
+              <linearGradient id="cx-screen" x1="12" y1="12" x2="52" y2="40" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#42AEFF"/>
+                <stop offset="48%" stop-color="#0A84FF"/>
+                <stop offset="100%" stop-color="#0052CC"/>
+              </linearGradient>
+              <linearGradient id="cx-gloss" x1="11" y1="12" x2="35" y2="35" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+                <stop offset="52%" stop-color="#FFFFFF" stop-opacity="0.05"/>
+                <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="cx-stand" x1="32" y1="41" x2="32" y2="49" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#98989D"/>
+                <stop offset="100%" stop-color="#5A5A5F"/>
+              </linearGradient>
+              <linearGradient id="cx-cursor" x1="36" y1="26" x2="48" y2="51" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FFFFFF"/>
+                <stop offset="100%" stop-color="#E5E5EA"/>
+              </linearGradient>
+              <clipPath id="cx-sclip">
+                <rect x="11.2" y="13.2" width="41.6" height="25.6" rx="3.8"/>
+              </clipPath>
+            </defs>
+            <rect x="2" y="2" width="60" height="60" rx="14.5" fill="url(#cx-bg)"/>
+            <rect x="2.6" y="2.6" width="58.8" height="58.8" rx="13.9" stroke="url(#cx-rim)" stroke-width="1.15"/>
+            <path d="M29.4 40.5H34.6L35.4 46.8H28.6L29.4 40.5Z" fill="url(#cx-stand)"/>
+            <rect x="23" y="46.4" width="18" height="2.2" rx="1.1" fill="#A1A1A6"/>
+            <rect x="9.5" y="11.5" width="45" height="29" rx="5.4" fill="url(#cx-frame)"/>
+            <rect x="10.6" y="12.6" width="42.8" height="26.8" rx="4.4" fill="#0B1320"/>
+            <g clip-path="url(#cx-sclip)">
+              <rect x="11.2" y="13.2" width="41.6" height="25.6" rx="3.8" fill="url(#cx-screen)"/>
+              <path d="M11.2 13.2H37.5L22.5 38.8H11.2V13.2Z" fill="url(#cx-gloss)"/>
+              <circle cx="36" cy="27" r="2.1" fill="#FFFFFF" fill-opacity="0.9"/>
+              <circle cx="36" cy="27" r="5.8" stroke="#FFFFFF" stroke-opacity="0.62" stroke-width="1.35"/>
+              <circle cx="36" cy="27" r="10.5" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="1.2"/>
+              <circle cx="36" cy="27" r="15.5" stroke="#FFFFFF" stroke-opacity="0.11" stroke-width="1"/>
+            </g>
+            <path d="M36.3 27.6C36.3 26.85 37.18 26.44 37.76 26.92L50.4 37.4C51.02 37.92 50.73 38.94 49.93 39.04L44.2 39.78L47.25 46.05C47.54 46.64 47.3 47.36 46.7 47.65L44.65 48.65C44.06 48.94 43.34 48.7 43.05 48.1L40.02 41.9L37.3 44.62C36.76 45.16 35.84 44.78 35.84 44.02L36.3 27.6Z" fill="url(#cx-cursor)" stroke="#0A1220" stroke-opacity="0.72" stroke-width="0.85" stroke-linejoin="round"/>
           </svg>
         </div>
         <div>

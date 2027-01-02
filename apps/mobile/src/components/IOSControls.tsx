@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 interface IOSSwitchProps {
   checked: boolean;
@@ -20,6 +20,54 @@ export const IOSSwitch: React.FC<IOSSwitchProps> = ({ checked, onChange, ariaLab
     </button>
   );
 };
+
+interface IOSSegmentedOption<T extends string> {
+  id: T;
+  label: string;
+  icon?: React.ReactNode;
+}
+
+interface IOSSegmentedControlProps<T extends string> {
+  options: Array<IOSSegmentedOption<T>>;
+  value: T;
+  onChange: (next: T) => void;
+  size?: 'sm' | 'md';
+}
+
+export function IOSSegmentedControl<T extends string>({
+  options,
+  value,
+  onChange,
+  size = 'md',
+}: IOSSegmentedControlProps<T>) {
+  const heightCls = size === 'sm' ? 'min-h-[32px] text-[12px]' : 'min-h-[36px] text-[13px]';
+  return (
+    <div
+      className="ios-segmented grid"
+      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+      role="tablist"
+    >
+      {options.map((opt) => {
+        const active = value === opt.id;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(opt.id)}
+            className={`flex items-center justify-center gap-1.5 rounded-[8.5px] font-semibold tracking-[-0.01em] transition-colors duration-150 ${heightCls} ${
+              active ? 'ios-segmented-active' : 'text-white/55 hover:text-white/75'
+            }`}
+          >
+            {opt.icon}
+            <span>{opt.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 interface IOSControlSliderProps {
   value: number;
@@ -44,6 +92,7 @@ export const IOSControlSlider: React.FC<IOSControlSliderProps> = ({
   valueLabel,
   fillClassName = 'bg-white',
 }) => {
+  const [dragging, setDragging] = useState(false);
   const pct = Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
 
   const calcValue = (el: HTMLDivElement, clientX: number) => {
@@ -60,7 +109,9 @@ export const IOSControlSlider: React.FC<IOSControlSliderProps> = ({
       aria-valuemax={max}
       aria-valuenow={value}
       tabIndex={0}
+      data-dragging={dragging ? 'true' : 'false'}
       onPointerDown={(e) => {
+        setDragging(true);
         e.currentTarget.setPointerCapture(e.pointerId);
         const next = calcValue(e.currentTarget, e.clientX);
         if (next !== value) onChange(next);
@@ -71,9 +122,11 @@ export const IOSControlSlider: React.FC<IOSControlSliderProps> = ({
         if (next !== value) onChange(next);
       }}
       onPointerUp={(e) => {
+        setDragging(false);
         const next = calcValue(e.currentTarget, e.clientX);
         onCommit?.(next);
       }}
+      onPointerCancel={() => setDragging(false)}
       className="ios-cc-slider cursor-pointer"
     >
       <div
@@ -82,14 +135,20 @@ export const IOSControlSlider: React.FC<IOSControlSliderProps> = ({
       />
       <div className="pointer-events-none relative z-10 flex h-full items-center justify-between px-4">
         <div className="flex items-center gap-2.5">
-          <span className={pct > 18 ? 'text-black/85' : 'text-white/90'}>{icon}</span>
-          <span className={`text-[13px] font-semibold ${pct > 36 ? 'text-black/85' : 'text-white'}`}>
+          <span className={`transition-colors duration-100 ${pct > 16 ? 'text-black/85' : 'text-white/90'}`}>
+            {icon}
+          </span>
+          <span
+            className={`text-[14px] font-semibold tracking-[-0.015em] transition-colors duration-100 ${
+              pct > 34 ? 'text-black/85' : 'text-white'
+            }`}
+          >
             {label}
           </span>
         </div>
         <span
-          className={`font-mono-num text-[13px] font-semibold ${
-            pct > 84 ? 'text-black/85' : 'text-white/85'
+          className={`font-mono-num text-[13.5px] font-semibold transition-colors duration-100 ${
+            pct > 82 ? 'text-black/85' : 'text-white/85'
           }`}
         >
           {valueLabel}

@@ -8,18 +8,21 @@ import { confirmPairing } from '../services/controlxClient';
 const STEPS = [
   {
     icon: Wifi,
-    title: '1. Join the same Wi-Fi',
-    desc: 'Connect your phone and Windows laptop to the same Wi-Fi.',
+    iconBg: 'bg-[#0A84FF]',
+    title: 'Join the same Wi-Fi',
+    desc: 'Connect your phone and Windows laptop to the same network.',
   },
   {
     icon: QrCode,
-    title: '2. Open ControlX on your laptop',
-    desc: 'Double-click ControlX on your laptop to show the QR code.',
+    iconBg: 'bg-[#5E5CE6]',
+    title: 'Open ControlX on your laptop',
+    desc: 'Launch ControlX on Windows to display your pairing QR code.',
   },
   {
     icon: MousePointer2,
-    title: '3. Scan & control instantly',
-    desc: 'Use your phone as a trackpad, keyboard, media remote, or screen.',
+    iconBg: 'bg-[#30D158]',
+    title: 'Scan & control immediately',
+    desc: 'Trackpad, keyboard, media, clipboard, files, and live display.',
   },
 ];
 
@@ -63,7 +66,9 @@ export const WelcomePage: React.FC = () => {
         return;
       } catch (err) {
         setConnectingMsg(null);
-        setScanError(err instanceof Error ? err.message : 'Could not connect automatically. Try again or enter manually.');
+        setScanError(
+          err instanceof Error ? err.message : 'Could not connect automatically. Try again or enter manually.'
+        );
       }
     }
 
@@ -72,34 +77,50 @@ export const WelcomePage: React.FC = () => {
   };
 
   return (
-    <div className="safe-pt safe-pb flex min-h-full flex-col justify-between px-6 py-8">
+    <div className="safe-pt safe-pb flex min-h-full flex-col justify-between px-6 py-9">
       <div>
-        <div className="mb-8 flex items-center gap-3">
-          <ControlXLogo className="h-12 w-12 shrink-0" />
-          <div>
-            <p className="text-[15px] font-semibold text-white">ControlX</p>
-            <p className="text-[12px] text-white/50">Laptop Remote</p>
+        {/* Flagship Apple-style App Icon Hero */}
+        <div className="mb-8 flex flex-col items-start">
+          <div className="mb-5 flex items-center gap-4">
+            <ControlXLogo className="h-[74px] w-[74px] shrink-0 drop-shadow-[0_12px_28px_rgba(0,0,0,0.65)]" />
+            <div>
+              <div className="text-[22px] font-bold tracking-[-0.03em] text-white leading-tight">
+                ControlX
+              </div>
+              <div className="mt-0.5 text-[13px] font-medium text-white/50">
+                Wireless Laptop Remote
+              </div>
+            </div>
           </div>
+
+          <h1 className="ios-title-xl text-[32px] text-white">
+            Connect to your laptop in seconds.
+          </h1>
+          <p className="mt-2.5 text-[15px] leading-[1.45] text-white/58">
+            Scan the QR code on your computer screen — instant, encrypted, and local to your network.
+          </p>
         </div>
 
-        <h1 className="ios-title-lg text-[30px] text-white">
-          Connect to your laptop in seconds.
-        </h1>
-        <p className="mt-2.5 text-[15px] leading-relaxed text-white/60">
-          Just scan the QR code on your computer screen — no passwords or technical setup needed.
-        </p>
-
-        <div className="ios-card mt-7 divide-y divide-white/[0.08] overflow-hidden">
-          {STEPS.map((step) => {
+        {/* Native iOS Inset Grouped Feature Card */}
+        <div className="ios-card overflow-hidden">
+          {STEPS.map((step, index) => {
             const Icon = step.icon;
             return (
-              <div key={step.title} className="flex items-center gap-3.5 px-4 py-4">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#0A84FF]/15 text-[#0A84FF]">
-                  <Icon className="h-4.5 w-4.5" />
+              <div key={step.title} className="flex items-center gap-3.5 px-4">
+                <div
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-white shadow-[inset_0_0.5px_0_rgba(255,255,255,0.28)] ${step.iconBg}`}
+                >
+                  <Icon className="h-[18px] w-[18px]" />
                 </div>
-                <div className="min-w-0">
-                  <h2 className="text-[14px] font-semibold text-white">{step.title}</h2>
-                  <p className="mt-0.5 text-[12px] leading-snug text-white/55">{step.desc}</p>
+                <div
+                  className={`min-w-0 flex-1 py-4 ${
+                    index < STEPS.length - 1 ? 'border-b border-white/[0.08]' : ''
+                  }`}
+                >
+                  <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-white">
+                    {step.title}
+                  </h2>
+                  <p className="mt-0.5 text-[13px] leading-snug text-white/55">{step.desc}</p>
                 </div>
               </div>
             );
@@ -107,14 +128,14 @@ export const WelcomePage: React.FC = () => {
         </div>
       </div>
 
-      <div className="mt-8 space-y-3">
+      <div className="mt-8 space-y-2.5">
         {connectingMsg && (
-          <div className="rounded-[12px] bg-[#0A84FF]/15 px-4 py-2.5 text-center text-[13px] font-medium text-[#64D2FF]">
+          <div className="rounded-[14px] border border-[#0A84FF]/25 bg-[#0A84FF]/14 px-4 py-2.5 text-center text-[13px] font-medium text-[#64D2FF]">
             {connectingMsg}
           </div>
         )}
         {scanError && (
-          <div className="rounded-[12px] bg-[#FF453A]/15 px-4 py-2.5 text-center text-[12px] text-red-200">
+          <div className="rounded-[14px] border border-[#FF453A]/25 bg-[#FF453A]/14 px-4 py-2.5 text-center text-[12.5px] text-red-200">
             {scanError}
           </div>
         )}
@@ -122,7 +143,7 @@ export const WelcomePage: React.FC = () => {
         <button
           type="button"
           onClick={() => setScannerOpen(true)}
-          className="ios-press flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-[14px] bg-[#0A84FF] px-6 text-[16px] font-semibold text-white"
+          className="ios-btn-primary ios-press flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-[16px] px-6 text-[16px] font-semibold tracking-[-0.015em]"
         >
           <QrCode className="h-5 w-5" />
           <span>Scan QR Code</span>
@@ -131,7 +152,7 @@ export const WelcomePage: React.FC = () => {
         <button
           type="button"
           onClick={() => setScreen('pair')}
-          className="ios-press flex min-h-[42px] w-full items-center justify-center text-[14px] font-medium text-[#0A84FF]"
+          className="ios-press flex min-h-[44px] w-full items-center justify-center rounded-[14px] text-[15px] font-medium text-[#0A84FF]"
         >
           Enter code manually
         </button>

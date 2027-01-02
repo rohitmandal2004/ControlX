@@ -62,6 +62,18 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({ open, onClose, o
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
 
+  // Let Android Back button close the QR scanner modal cleanly
+  useEffect(() => {
+    if (!open) return;
+    window.__controlxCloseModal = () => {
+      onClose();
+      return true;
+    };
+    return () => {
+      window.__controlxCloseModal = null;
+    };
+  }, [open, onClose]);
+
   useEffect(() => {
     if (!open) return;
     handledRef.current = false;

@@ -7,7 +7,7 @@ import {
   PROTOCOL_VERSION,
   ServerMessage,
 } from '../../../../shared/protocol/types';
-import { discoverLaptopsOnLan } from './nativeBridge';
+import { discoverLaptopsOnLan, hasNativeAndroidBridge, nativeDownloadFile } from './nativeBridge';
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting';
 
@@ -524,4 +524,43 @@ export async function openDropFolderOnLaptop(config: StoredConnectionConfig): Pr
     method: 'POST',
     headers: { Authorization: `Bearer ${config.token}` },
   });
+}
+
+export type LaptopFolderKey = 'downloads' | 'desktop' | 'controlx';
+
+export async function browseLaptopFolder(
+  config: StoredConnectionConfig,
+  folder: LaptopFolderKey
+): Promise<{ folder_key: string; folder: string; files: ReceivedFileItem[] }> {
+  const res = await fetch(
+    `${buildHttpBase(config.host, config.port, config.useTls)}/api/v1/files/browse?folder=${encodeURIComponent(folder)}`,
+    { headers: { Authorization: `Bearer ${config.token}` } }
+  );
+  if (!res.ok) throw new Error(`Failed to browse folder (${res.status})`);
+  return res.json();
+}
+
+export async function downloadFileFromLaptop(
+  config: StoredConnectionConfig,
+  folder: LaptopFolderKey,
+  filename: string
+): Promise<'native' | 'browser'> {
+  const url = `${buildHttpBase(config.host, config.port, config.useTls)}/api/v1/files/download?folder=${encodeURIComponent(folder)}&filename=${encodeURIComponent(filename)}`;
+  if (hasNativeAndroidBridge() && nativeDownloadFile(url, filename, config.token)) {
+    return 'native';
+  }
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${config.token}` },
+  });
+  if (!res.ok) throw new Error(`Download failed (HTTP ${res.status})`);
+  const blob = await res.blob();
+  const objUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = objUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+  return 'browser';
 }

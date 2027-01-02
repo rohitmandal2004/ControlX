@@ -3,6 +3,7 @@ import { Monitor, Play, Square, MousePointer2, AlertCircle, Maximize2 } from 'lu
 import { MonitorInfo } from '../../../../shared/protocol/types';
 import { useControlX } from '../contexts/ControlXContext';
 import { useWakeLock } from '../hooks/useWakeLock';
+import { IOSSegmentedControl } from '../components/IOSControls';
 
 function waitForIceGathering(pc: RTCPeerConnection, timeoutMs = 1200): Promise<void> {
   if (pc.iceGatheringState === 'complete') return Promise.resolve();
@@ -200,11 +201,11 @@ export const RemoteScreenPage: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <section className="ios-card overflow-hidden">
+      <section className="ios-card-elevated overflow-hidden">
         <div
           ref={viewportRef}
           onClick={handleVideoClick}
-          className="relative flex aspect-video w-full items-center justify-center bg-[#0B0B0C]"
+          className="relative flex aspect-video w-full items-center justify-center bg-[#0B0B0D]"
         >
           <video
             ref={videoRef}
@@ -214,15 +215,15 @@ export const RemoteScreenPage: React.FC = () => {
             className={`h-full w-full object-contain ${streaming ? 'block' : 'hidden'}`}
           />
           {!streaming && (
-            <div className="flex flex-col items-center gap-2 p-6 text-center">
-              <div className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-[#2C2C2E] text-[#0A84FF]">
+            <div className="flex flex-col items-center gap-2.5 p-6 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-[14px] bg-[#5E5CE6]/18 text-[#8E8CFF]">
                 <Monitor className="h-5 w-5" />
               </div>
-              <div className="text-[15px] font-semibold text-white">
+              <div className="text-[16px] font-semibold tracking-[-0.015em] text-white">
                 {connecting ? 'Connecting Display Stream...' : 'Remote Display Ready'}
               </div>
-              <p className="max-w-xs text-[12px] text-white/50">
-                Mirror your Windows monitor over direct WebRTC with touch input.
+              <p className="max-w-xs text-[12.5px] leading-relaxed text-white/50">
+                Mirror your Windows monitor over direct WebRTC with live touch control.
               </p>
             </div>
           )}
@@ -234,7 +235,7 @@ export const RemoteScreenPage: React.FC = () => {
               type="button"
               onClick={startStream}
               disabled={connecting || connectionState !== 'connected'}
-              className="ios-press flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-[12px] bg-[#0A84FF] text-[13px] font-semibold text-white disabled:opacity-45"
+              className="ios-btn-primary ios-press flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[13px] text-[13.5px] font-semibold disabled:opacity-45"
             >
               <Play className="h-4 w-4 fill-current" />
               <span>{connecting ? 'Starting...' : 'Start Mirroring'}</span>
@@ -243,7 +244,7 @@ export const RemoteScreenPage: React.FC = () => {
             <button
               type="button"
               onClick={stopStream}
-              className="ios-press flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-[12px] bg-[#FF453A]/18 text-[13px] font-semibold text-[#FF453A]"
+              className="ios-press flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[13px] bg-[#FF453A]/18 text-[13.5px] font-semibold text-[#FF453A]"
             >
               <Square className="h-4 w-4 fill-current" />
               <span>Stop Stream</span>
@@ -253,8 +254,8 @@ export const RemoteScreenPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setTouchInputEnabled((v) => !v)}
-            className={`ios-press inline-flex min-h-[42px] items-center gap-1.5 rounded-[12px] px-3.5 text-[12px] font-semibold ${
-              touchInputEnabled ? 'bg-[#0A84FF]/20 text-[#0A84FF]' : 'bg-[#2C2C2E] text-white/60'
+            className={`ios-press inline-flex min-h-[44px] items-center gap-1.5 rounded-[13px] px-3.5 text-[12.5px] font-semibold ${
+              touchInputEnabled ? 'bg-[#0A84FF]/18 text-[#0A84FF]' : 'bg-[#2C2C2E] text-white/60'
             }`}
           >
             <MousePointer2 className="h-4 w-4" />
@@ -265,7 +266,7 @@ export const RemoteScreenPage: React.FC = () => {
             <button
               type="button"
               onClick={toggleFullscreen}
-              className="ios-press inline-flex min-h-[42px] w-10 items-center justify-center rounded-[12px] bg-[#2C2C2E] text-white"
+              className="ios-press inline-flex min-h-[44px] w-11 items-center justify-center rounded-[13px] bg-[#2C2C2E] text-white"
               aria-label="Fullscreen stream"
             >
               <Maximize2 className="h-4 w-4" />
@@ -274,33 +275,23 @@ export const RemoteScreenPage: React.FC = () => {
         </div>
 
         {touchInputEnabled && (
-          <div className="border-t border-white/[0.08] p-2">
-            <div className="grid grid-cols-3 rounded-[10px] bg-[#2C2C2E] p-[3px]">
-              {(
-                [
-                  { id: 'click', label: 'Left Click' },
-                  { id: 'right_click', label: 'Right Click' },
-                  { id: 'move', label: 'Move Only' },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setTouchAction(opt.id)}
-                  className={`min-h-[32px] rounded-[7px] text-[11px] font-semibold transition-colors ${
-                    touchAction === opt.id ? 'bg-[#3A3A3C] text-white' : 'text-white/55'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+          <div className="border-t border-white/[0.08] p-2.5">
+            <IOSSegmentedControl
+              size="sm"
+              value={touchAction}
+              onChange={setTouchAction}
+              options={[
+                { id: 'click', label: 'Left Click' },
+                { id: 'right_click', label: 'Right Click' },
+                { id: 'move', label: 'Move Only' },
+              ]}
+            />
           </div>
         )}
       </section>
 
       {error && (
-        <div className="flex items-center gap-2 rounded-[14px] border border-[#FF453A]/30 bg-[#FF453A]/15 p-3.5 text-xs text-red-100">
+        <div className="flex items-center gap-2 rounded-[15px] border border-[#FF453A]/30 bg-[#FF453A]/14 p-3.5 text-[12.5px] text-red-100">
           <AlertCircle className="h-4 w-4 shrink-0 text-[#FF453A]" />
           <span>{error}</span>
         </div>
@@ -311,21 +302,21 @@ export const RemoteScreenPage: React.FC = () => {
 
         {monitors.length > 0 && (
           <div>
-            <label className="mb-2 block text-[12px] text-white/55">Monitor</label>
+            <label className="mb-2 block text-[12px] font-medium text-white/55">Monitor</label>
             <div className="grid grid-cols-2 gap-2">
               {monitors.map((m) => (
                 <button
                   key={m.id}
                   type="button"
                   onClick={() => applyQualityChange({ monitor_id: m.id })}
-                  className={`ios-press min-h-[46px] rounded-[12px] border px-3 py-2 text-left text-[12px] font-semibold ${
+                  className={`ios-press min-h-[48px] rounded-[13px] border px-3.5 py-2 text-left text-[12.5px] font-semibold ${
                     selectedMonitor === m.id
                       ? 'border-[#0A84FF] bg-[#0A84FF]/15 text-white'
                       : 'border-transparent bg-[#2C2C2E] text-white/75'
                   }`}
                 >
                   <div className="truncate">{m.name}</div>
-                  <div className="font-mono-num text-[10px] font-normal text-white/50">
+                  <div className="font-mono-num text-[10.5px] font-normal text-white/50">
                     {m.width}×{m.height}
                   </div>
                 </button>
@@ -334,13 +325,13 @@ export const RemoteScreenPage: React.FC = () => {
           </div>
         )}
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-2.5">
           <div>
-            <label className="mb-1 block text-[11px] text-white/50">Resolution</label>
+            <label className="mb-1.5 block text-[11.5px] font-medium text-white/50">Resolution</label>
             <select
               value={resolution}
               onChange={(e) => applyQualityChange({ resolution: e.target.value as '480p' | '720p' | '1080p' })}
-              className="min-h-[40px] w-full rounded-[10px] bg-[#2C2C2E] px-2.5 text-xs font-medium text-white outline-none focus:ring-2 focus:ring-[#0A84FF]"
+              className="min-h-[42px] w-full rounded-[11px] border border-white/[0.06] bg-[#262629] px-2.5 text-[12.5px] font-semibold text-white outline-none focus:border-[#0A84FF]"
             >
               <option value="480p">480p</option>
               <option value="720p">720p</option>
@@ -349,11 +340,11 @@ export const RemoteScreenPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] text-white/50">Quality</label>
+            <label className="mb-1.5 block text-[11.5px] font-medium text-white/50">Quality</label>
             <select
               value={quality}
               onChange={(e) => applyQualityChange({ quality: e.target.value as 'low' | 'medium' | 'high' })}
-              className="min-h-[40px] w-full rounded-[10px] bg-[#2C2C2E] px-2.5 text-xs font-medium text-white outline-none focus:ring-2 focus:ring-[#0A84FF]"
+              className="min-h-[42px] w-full rounded-[11px] border border-white/[0.06] bg-[#262629] px-2.5 text-[12.5px] font-semibold text-white outline-none focus:border-[#0A84FF]"
             >
               <option value="low">Low</option>
               <option value="medium">Medium</option>
@@ -362,11 +353,11 @@ export const RemoteScreenPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] text-white/50">Frame Rate</label>
+            <label className="mb-1.5 block text-[11.5px] font-medium text-white/50">Frame Rate</label>
             <select
               value={fps}
               onChange={(e) => applyQualityChange({ fps: Number(e.target.value) as 15 | 30 | 60 })}
-              className="min-h-[40px] w-full rounded-[10px] bg-[#2C2C2E] px-2.5 text-xs font-medium text-white outline-none focus:ring-2 focus:ring-[#0A84FF]"
+              className="min-h-[42px] w-full rounded-[11px] border border-white/[0.06] bg-[#262629] px-2.5 text-[12.5px] font-semibold text-white outline-none focus:border-[#0A84FF]"
             >
               <option value={15}>15 FPS</option>
               <option value={30}>30 FPS</option>

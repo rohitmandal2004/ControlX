@@ -9,7 +9,8 @@ import urllib.parse
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from app import __version__
@@ -51,6 +52,28 @@ def _get_drop_dir(request: Request) -> Path:
         drop_dir = Path.home() / "Downloads" / "ControlX"
     drop_dir.mkdir(parents=True, exist_ok=True)
     return drop_dir
+
+
+def _resolve_allowed_folder(folder_key: str, request: Request) -> Path:
+    key = (folder_key or "downloads").lower().strip()
+    if key == "controlx":
+        return _get_drop_dir(request)
+    if key == "downloads":
+        custom = os.environ.get("CONTROLX_DROP_DIR")
+        if custom:
+            p = Path(custom)
+            p.mkdir(parents=True, exist_ok=True)
+            return p
+        p = Path.home() / "Downloads"
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+    if key == "desktop":
+        p = Path.home() / "Desktop"
+        if not p.exists():
+            p = Path.home() / "OneDrive" / "Desktop"
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unsupported folder. Use downloads, desktop, or controlx.")
 
 
 def _sanitize_filename(raw_name: str) -> str:
@@ -337,3 +360,61 @@ async def open_drop_folder(request: Request, auth: StoredDevice = Depends(requir
         except Exception:
             pass
     return {"opened": opened, "folder": str(drop_dir)}
+
+
+@router.get("/files/browse")
+async def browse_laptop_files(
+    request: Request,
+    folder: str = Query(default="downloads"),
+    auth: StoredDevice = Depends(require_auth),
+) -> dict[str, Any]:
+    if not auth.permissions.system:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="File transfer permission disabled.")
+    target_dir = _resolve_allowed_folder(folder, request)
+    items: list[dict[str, Any]] = []
+    try:
+        entries = sorted(
+            (p for p in target_dir.iterdir() if p.is_file() and not p.name.startswith(".") and p.name.lower() != "desktop.ini"),
+            key=lambda f: f.stat().st_mtime,
+            reverse=True,
+        )
+        for p in entries[:30]:
+            st = p.stat()
+            items.append(
+                {
+                    "filename": p.name,
+                    "size_bytes": st.st_size,
+                    "modified_at": int(st.st_mtime * 1000),
+                }
+            )
+    except OSError:
+        pass
+    return {"folder_key": folder.lower().strip(), "folder": str(target_dir), "files": items}
+
+
+@router.get("/files/download")
+async def download_laptop_file(
+    request: Request,
+    folder: str = Query(default="downloads"),
+    filename: str = Query(...),
+    token: str | None = Query(default=None),
+    authorization: str | None = Header(default=None),
+) -> FileResponse:
+    resolved_token = _extract_bearer(authorization) or token
+    client_ip = request.client.host if request.client else "unknown"
+    auth = request.app.state.security.authenticate_token(resolved_token, client_ip=client_ip)
+    if auth is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token.")
+    if not auth.permissions.system:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="File transfer permission disabled.")
+
+    target_dir = _resolve_allowed_folder(folder, request).resolve()
+    safe_name = Path(filename.replace("\\", "/")).name
+    if not safe_name or safe_name != filename or safe_name in (".", ".."):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid filename.")
+
+    candidate = (target_dir / safe_name).resolve()
+    if candidate.parent != target_dir or not candidate.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found.")
+
+    return FileResponse(str(candidate), filename=candidate.name)

@@ -421,4 +421,25 @@ def test_clipboard_sync_and_wifi_file_drop(client: TestClient) -> None:
     names = [f["filename"] for f in recent.json()["files"]]
     assert "photo.jpg" in names and "photo (1).jpg" in names
 
+    # Browse and download file back from laptop to phone (with traversal protection)
+    browsed = client.get("/api/v1/files/browse?folder=controlx", headers=headers)
+    assert browsed.status_code == 200
+    assert any(f["filename"] == "photo.jpg" for f in browsed.json()["files"])
+
+    dl = client.get("/api/v1/files/download?folder=controlx&filename=photo.jpg", headers=headers)
+    assert dl.status_code == 200
+    assert dl.content == b"fake-jpeg-bytes-12345"
+
+    bad_dl = client.get("/api/v1/files/download?folder=controlx&filename=../secret.txt", headers=headers)
+    assert bad_dl.status_code == 400
+
+    # Pinch zoom command over WebSocket
+    with client.websocket_connect(f"/ws?token={paired['token']}") as ws:
+        ready = ws.receive_json()
+        sid = ready["data"]["session_id"]
+        ws.send_json(_cmd(sid, token_id, "mouse.zoom", {"delta": 3}))
+        zoom_ack = ws.receive_json()
+        assert zoom_ack["kind"] == "ack"
+        assert zoom_ack["data"]["delta"] == 3
+
 

@@ -13,7 +13,7 @@ export const TouchpadPage: React.FC = () => {
   const [dragLocked, setDragLocked] = useState(false);
   const dragLockedRef = useRef(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [gestureHint, setGestureHint] = useState('1-finger move · Tap click · 2-finger scroll');
+  const [gestureHint, setGestureHint] = useState('1-finger move · 2-finger scroll & pinch · 3-finger swipe');
   const gestureHintRef = useRef(gestureHint);
 
   // Direct DOM ref for touch indicator — ZERO React re-renders during finger movement!
@@ -48,10 +48,15 @@ export const TouchpadPage: React.FC = () => {
     lastY: number;
     lastMidX: number;
     lastMidY: number;
+    lastPinchDist: number;
+    threeStartX: number;
+    threeStartY: number;
+    threeTriggered: boolean;
     accumDx: number;
     accumDy: number;
     accumScrollX: number;
     accumScrollY: number;
+    accumZoom: number;
     rafId: number | null;
     padRect: DOMRect | null;
   }>({
@@ -64,10 +69,15 @@ export const TouchpadPage: React.FC = () => {
     lastY: 0,
     lastMidX: 0,
     lastMidY: 0,
+    lastPinchDist: 0,
+    threeStartX: 0,
+    threeStartY: 0,
+    threeTriggered: false,
     accumDx: 0,
     accumDy: 0,
     accumScrollX: 0,
     accumScrollY: 0,
+    accumZoom: 0,
     rafId: null,
     padRect: null,
   });
@@ -94,6 +104,12 @@ export const TouchpadPage: React.FC = () => {
       st.accumScrollX = 0;
       st.accumScrollY = 0;
       sendFast('mouse.scroll', { dx: sdx, dy: sdy });
+    }
+
+    if (Math.abs(st.accumZoom) >= 1) {
+      const zoomDelta = st.accumZoom;
+      st.accumZoom = 0;
+      sendFast('mouse.zoom', { delta: zoomDelta });
     }
   };
 
@@ -134,6 +150,15 @@ export const TouchpadPage: React.FC = () => {
     } else if (e.touches.length === 2) {
       st.lastMidX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
       st.lastMidY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      st.lastPinchDist = Math.hypot(
+        e.touches[1].clientX - e.touches[0].clientX,
+        e.touches[1].clientY - e.touches[0].clientY
+      );
+    } else if (e.touches.length === 3) {
+      st.threeStartX = (e.touches[0].clientX + e.touches[1].clientX + e.touches[2].clientX) / 3;
+      st.threeStartY = (e.touches[0].clientY + e.touches[1].clientY + e.touches[2].clientY) / 3;
+      st.threeTriggered = false;
+      st.moved = true;
     }
   };
 
@@ -156,20 +181,57 @@ export const TouchpadPage: React.FC = () => {
       st.accumDx += dx * mult;
       st.accumDy += dy * mult;
       scheduleFlush();
-    } else if (e.touches.length === 2) {
+    } else if (e.touches.length === 2 && st.maxCount === 2) {
       const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
       const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      const dist = Math.hypot(
+        e.touches[1].clientX - e.touches[0].clientX,
+        e.touches[1].clientY - e.touches[0].clientY
+      );
       const dx = midX - st.lastMidX;
       const dy = midY - st.lastMidY;
+      const distDelta = dist - st.lastPinchDist;
       st.lastMidX = midX;
       st.lastMidY = midY;
-      if (Math.hypot(dx, dy) > 1.5) {
+      st.lastPinchDist = dist;
+
+      const moveMag = Math.hypot(dx, dy);
+      if (Math.abs(distDelta) > moveMag * 1.15 && Math.abs(distDelta) > 2.2) {
+        st.moved = true;
+        st.accumZoom += distDelta * 0.14;
+        scheduleFlush();
+        setHintIfChanged(distDelta > 0 ? 'Pinch zoom in' : 'Pinch zoom out');
+      } else if (moveMag > 1.5) {
         st.moved = true;
         const dir = touchpadPrefs.naturalScroll ? 1 : -1;
         st.accumScrollX += dx * 0.6 * dir;
         st.accumScrollY += dy * 0.8 * dir;
         scheduleFlush();
         setHintIfChanged('Two-finger scrolling');
+      }
+    } else if (e.touches.length === 3 && !st.threeTriggered) {
+      const midX = (e.touches[0].clientX + e.touches[1].clientX + e.touches[2].clientX) / 3;
+      const midY = (e.touches[0].clientY + e.touches[1].clientY + e.touches[2].clientY) / 3;
+      const dx3 = midX - st.threeStartX;
+      const dy3 = midY - st.threeStartY;
+      if (Math.hypot(dx3, dy3) >= 48) {
+        st.threeTriggered = true;
+        haptic([12, 24, 12]);
+        if (Math.abs(dy3) >= Math.abs(dx3)) {
+          if (dy3 < 0) {
+            sendCommand('keyboard.shortcut', { keys: ['win', 'tab'] }).catch(() => {});
+            setHintIfChanged('3-finger up · Task View');
+          } else {
+            sendCommand('keyboard.shortcut', { keys: ['win', 'd'] }).catch(() => {});
+            setHintIfChanged('3-finger down · Show Desktop');
+          }
+        } else if (dx3 < 0) {
+          sendCommand('keyboard.shortcut', { keys: ['ctrl', 'win', 'right'] }).catch(() => {});
+          setHintIfChanged('3-finger left · Next Desktop');
+        } else {
+          sendCommand('keyboard.shortcut', { keys: ['ctrl', 'win', 'left'] }).catch(() => {});
+          setHintIfChanged('3-finger right · Previous Desktop');
+        }
       }
     }
   };
@@ -220,8 +282,10 @@ export const TouchpadPage: React.FC = () => {
         <button
           type="button"
           onClick={toggleDragLock}
-          className={`ios-press inline-flex min-h-[38px] items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold ${
-            dragLocked ? 'bg-[#0A84FF] text-white' : 'bg-[#1C1C1E] text-white/80 border border-white/10'
+          className={`ios-press inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 text-[13px] font-semibold ${
+            dragLocked
+              ? 'ios-btn-primary'
+              : 'border border-white/10 bg-[#1C1C1E] text-white/85 shadow-[inset_0_0.5px_0_rgba(255,255,255,0.1)]'
           }`}
         >
           <Hand className="h-4 w-4" />
@@ -231,10 +295,10 @@ export const TouchpadPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowSettings((s) => !s)}
-          className={`ios-press inline-flex min-h-[38px] items-center gap-2 rounded-full border px-3.5 text-[13px] font-semibold ${
+          className={`ios-press inline-flex min-h-[40px] items-center gap-2 rounded-full border px-4 text-[13px] font-semibold ${
             showSettings
-              ? 'border-[#0A84FF]/50 bg-[#0A84FF]/15 text-[#0A84FF]'
-              : 'border-white/10 bg-[#1C1C1E] text-white/80'
+              ? 'border-[#0A84FF]/45 bg-[#0A84FF]/16 text-[#0A84FF]'
+              : 'border-white/10 bg-[#1C1C1E] text-white/85 shadow-[inset_0_0.5px_0_rgba(255,255,255,0.1)]'
           }`}
         >
           <SlidersHorizontal className="h-4 w-4 text-[#0A84FF]" />
@@ -243,7 +307,7 @@ export const TouchpadPage: React.FC = () => {
       </div>
 
       {showSettings && (
-        <div className="ios-card shrink-0 space-y-3 p-4 text-[13px]">
+        <div className="ios-card ios-screen-enter shrink-0 space-y-3 p-4 text-[13.5px]">
           <div>
             <div className="mb-2 flex justify-between text-white/75">
               <span className="font-medium">Tracking Speed</span>
@@ -262,7 +326,7 @@ export const TouchpadPage: React.FC = () => {
             />
           </div>
           <div className="divide-y divide-white/[0.08]">
-            <div className="flex items-center justify-between py-2">
+            <div className="flex items-center justify-between py-2.5">
               <span className="text-white/90">Pointer Acceleration</span>
               <IOSSwitch
                 checked={touchpadPrefs.acceleration}
@@ -270,7 +334,7 @@ export const TouchpadPage: React.FC = () => {
                 ariaLabel="Pointer Acceleration"
               />
             </div>
-            <div className="flex items-center justify-between py-2">
+            <div className="flex items-center justify-between py-2.5">
               <span className="text-white/90">Natural Scrolling</span>
               <IOSSwitch
                 checked={touchpadPrefs.naturalScroll}
@@ -278,7 +342,7 @@ export const TouchpadPage: React.FC = () => {
                 ariaLabel="Natural Scrolling"
               />
             </div>
-            <div className="flex items-center justify-between pt-2">
+            <div className="flex items-center justify-between pt-2.5">
               <span className="text-white/90">Haptic Feedback</span>
               <IOSSwitch
                 checked={touchpadPrefs.haptics}
@@ -290,36 +354,47 @@ export const TouchpadPage: React.FC = () => {
         </div>
       )}
 
-      {/* Zero-Rerender Touchpad Surface */}
+      {/* Zero-Rerender Matte Anodized Magic Trackpad Surface */}
       <div
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchEnd}
         className={`ios-trackpad relative flex min-h-0 flex-1 touch-none flex-col items-center justify-center overflow-hidden select-none ${
-          dragLocked ? 'border-[#0A84FF]/60' : ''
+          dragLocked ? 'ring-1 ring-[#0A84FF]/65' : ''
         }`}
       >
+        {/* Subtle physical corner alignment markers */}
+        <span className="pointer-events-none absolute top-4 left-4 h-1.5 w-1.5 rounded-full bg-white/[0.12]" />
+        <span className="pointer-events-none absolute top-4 right-4 h-1.5 w-1.5 rounded-full bg-white/[0.12]" />
+        <span className="pointer-events-none absolute bottom-4 left-4 h-1.5 w-1.5 rounded-full bg-white/[0.12]" />
+        <span className="pointer-events-none absolute right-4 bottom-4 h-1.5 w-1.5 rounded-full bg-white/[0.12]" />
+
         <div
           ref={dotRef}
           style={{ opacity: 0, willChange: 'transform, opacity' }}
-          className="pointer-events-none absolute top-0 left-0 h-12 w-12 rounded-full border border-[#0A84FF]/60 bg-[#0A84FF]/20 transition-opacity duration-100"
+          className="pointer-events-none absolute top-0 left-0 h-12 w-12 rounded-full border border-[#0A84FF]/70 bg-[#0A84FF]/22 transition-opacity duration-100"
         />
-        <div className="pointer-events-none flex flex-col items-center gap-2 text-center">
-          <MousePointerClick className="h-5 w-5 text-white/30" />
-          <span className="text-[12px] font-medium text-white/40">{gestureHint}</span>
+
+        <div className="pointer-events-none flex flex-col items-center gap-2.5 px-6 text-center">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.04] text-white/30">
+            <MousePointerClick className="h-5 w-5" />
+          </div>
+          <span className="rounded-full bg-white/[0.04] px-3.5 py-1.5 text-[11.5px] font-medium text-white/42">
+            {gestureHint}
+          </span>
         </div>
       </div>
 
-      {/* Physical-Style Mouse Paddles */}
-      <div className="grid shrink-0 grid-cols-5 gap-2">
+      {/* Physical-Style Tactile Mouse Paddles */}
+      <div className="grid shrink-0 grid-cols-5 gap-2.5">
         <button
           type="button"
           onClick={() => {
             haptic(12);
             sendCommand('mouse.click', { button: 'left', double: false }).catch(() => {});
           }}
-          className="ios-card ios-press col-span-2 flex min-h-[54px] items-center justify-center rounded-[16px] text-[14px] font-semibold text-white"
+          className="ios-card ios-press-strong col-span-2 flex min-h-[56px] items-center justify-center rounded-[18px] text-[14.5px] font-semibold tracking-[-0.015em] text-white"
         >
           Left Click
         </button>
@@ -329,7 +404,7 @@ export const TouchpadPage: React.FC = () => {
             haptic(10);
             sendCommand('mouse.click', { button: 'middle', double: false }).catch(() => {});
           }}
-          className="ios-card ios-press flex min-h-[54px] items-center justify-center rounded-[16px] text-[12px] font-semibold text-white/65"
+          className="ios-card ios-press-strong flex min-h-[56px] items-center justify-center rounded-[18px] text-[12.5px] font-semibold text-white/60"
         >
           Mid
         </button>
@@ -339,7 +414,7 @@ export const TouchpadPage: React.FC = () => {
             haptic([10, 25, 10]);
             sendCommand('mouse.click', { button: 'right', double: false }).catch(() => {});
           }}
-          className="ios-card ios-press col-span-2 flex min-h-[54px] items-center justify-center rounded-[16px] text-[14px] font-semibold text-white"
+          className="ios-card ios-press-strong col-span-2 flex min-h-[56px] items-center justify-center rounded-[18px] text-[14.5px] font-semibold tracking-[-0.015em] text-white"
         >
           Right Click
         </button>

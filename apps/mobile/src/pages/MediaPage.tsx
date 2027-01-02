@@ -15,6 +15,7 @@ import {
 import { useControlX } from '../contexts/ControlXContext';
 import { useHaptics } from '../hooks/useHaptics';
 import { IOSControlSlider } from '../components/IOSControls';
+import { hasNativeAndroidBridge, setNativeVolumeKeysEnabled } from '../services/nativeBridge';
 
 interface NowPlayingInfo {
   title: string;
@@ -49,6 +50,29 @@ export const MediaPage: React.FC = () => {
   // Throttle timers so dragging sliders smoothly never clogs Windows COM/WMI queue
   const lastVolSentAt = useRef(0);
   const lastBrightSentAt = useRef(0);
+  const isNativeAndroid = hasNativeAndroidBridge();
+
+  useEffect(() => {
+    if (!isNativeAndroid) return;
+    setNativeVolumeKeysEnabled(true);
+    const onHwVolume = (ev: Event) => {
+      const dir = (ev as CustomEvent<'up' | 'down'>).detail;
+      haptic(10);
+      sendCommand('media.action', { action: dir === 'up' ? 'volume_up' : 'volume_down' })
+        .then(() =>
+          sendCommand<MediaState>('media.state', {}).then((st) => {
+            if (st.volume !== null) setVolume(st.volume);
+            if (st.muted !== null) setMuted(st.muted);
+          })
+        )
+        .catch(() => {});
+    };
+    window.addEventListener('controlx-hw-volume', onHwVolume);
+    return () => {
+      window.removeEventListener('controlx-hw-volume', onHwVolume);
+      setNativeVolumeKeysEnabled(false);
+    };
+  }, [isNativeAndroid, haptic, sendCommand]);
 
   useEffect(() => {
     if (connectionState !== 'connected') return;
@@ -111,32 +135,32 @@ export const MediaPage: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      {/* Now Playing Transport */}
-      <section className="ios-card p-5">
+      {/* Now Playing Transport — Apple Music Lock Screen Craft */}
+      <section className="ios-card-elevated p-5">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="ios-section-label">Now Playing</h2>
-          <span className="text-[11px] font-medium text-white/45">
+          <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-white/55">
             {nowPlaying?.app || 'Media Keys'}
           </span>
         </div>
 
-        <div className="mb-5 flex items-center gap-3 rounded-[14px] bg-[#2C2C2E] p-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-[#1C1C1E] text-[#FF375F]">
+        <div className="mb-6 flex items-center gap-3.5 rounded-[16px] bg-white/[0.05] p-3.5">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] bg-[#FF375F] text-white shadow-[inset_0_0.5px_0_rgba(255,255,255,0.28)]">
             <Music2 className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[14px] font-semibold text-white">
+            <div className="truncate text-[15px] font-semibold tracking-[-0.015em] text-white">
               {nowPlaying?.title || 'Nothing Playing'}
             </div>
-            <div className="truncate text-[12px] text-white/55">
+            <div className="mt-0.5 truncate text-[12.5px] text-white/52">
               {nowPlaying?.artist || 'Play audio or video on your laptop'}
             </div>
           </div>
           {nowPlaying && (
             <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+              className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold capitalize ${
                 nowPlaying.status === 'playing'
-                  ? 'bg-[#30D158]/20 text-[#30D158]'
+                  ? 'bg-[#30D158]/18 text-[#30D158]'
                   : 'bg-white/10 text-white/60'
               }`}
             >
@@ -145,11 +169,11 @@ export const MediaPage: React.FC = () => {
           )}
         </div>
 
-        <div className="flex items-center justify-center gap-6">
+        <div className="flex items-center justify-center gap-7">
           <button
             type="button"
             onClick={() => act('previous')}
-            className="ios-press flex h-14 w-14 items-center justify-center rounded-full bg-[#2C2C2E] text-white"
+            className="ios-press-strong flex h-14 w-14 items-center justify-center rounded-full bg-white/[0.08] text-white"
             aria-label="Previous track"
           >
             <SkipBack className="h-6 w-6 fill-current" />
@@ -163,7 +187,7 @@ export const MediaPage: React.FC = () => {
                 prev ? { ...prev, status: prev.status === 'playing' ? 'paused' : 'playing' } : prev
               );
             }}
-            className="ios-press flex h-18 w-18 items-center justify-center rounded-full bg-white text-black"
+            className="ios-press-strong flex h-[74px] w-[74px] items-center justify-center rounded-full bg-white text-black shadow-[0_6px_20px_rgba(0,0,0,0.45)]"
             aria-label="Play or pause"
           >
             {nowPlaying?.status === 'playing' ? (
@@ -176,7 +200,7 @@ export const MediaPage: React.FC = () => {
           <button
             type="button"
             onClick={() => act('next')}
-            className="ios-press flex h-14 w-14 items-center justify-center rounded-full bg-[#2C2C2E] text-white"
+            className="ios-press-strong flex h-14 w-14 items-center justify-center rounded-full bg-white/[0.08] text-white"
             aria-label="Next track"
           >
             <SkipForward className="h-6 w-6 fill-current" />
@@ -187,15 +211,15 @@ export const MediaPage: React.FC = () => {
           <button
             type="button"
             onClick={() => act('stop')}
-            className="ios-press flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] bg-[#2C2C2E] text-[13px] font-semibold text-white"
+            className="ios-press flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] bg-white/[0.07] text-[13.5px] font-semibold text-white"
           >
-            <Square className="h-4 w-4 text-white/70" />
+            <Square className="h-4 w-4 text-white/65" />
             <span>Stop</span>
           </button>
           <button
             type="button"
             onClick={() => act('fullscreen')}
-            className="ios-press flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] bg-[#2C2C2E] text-[13px] font-semibold text-white"
+            className="ios-press flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] bg-white/[0.07] text-[13.5px] font-semibold text-white"
           >
             <Maximize2 className="h-4 w-4 text-[#0A84FF]" />
             <span>Fullscreen</span>
@@ -203,9 +227,14 @@ export const MediaPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Sound & Display Sliders */}
+      {/* Sound & Display Control Center Sliders */}
       <section className="ios-card space-y-3.5 p-4">
-        <h2 className="ios-section-label px-1">Sound &amp; Display</h2>
+        <div className="flex items-center justify-between px-1">
+          <h2 className="ios-section-label">Sound &amp; Display</h2>
+          {isNativeAndroid && (
+            <span className="text-[11px] font-semibold text-[#0A84FF]">Phone Vol Keys Active</span>
+          )}
+        </div>
 
         <IOSControlSlider
           value={muted ? 0 : volume}
@@ -221,7 +250,7 @@ export const MediaPage: React.FC = () => {
           <button
             type="button"
             onClick={() => act('volume_down')}
-            className="ios-press flex min-h-[42px] items-center justify-center gap-1.5 rounded-[12px] bg-[#2C2C2E] text-[13px] font-semibold text-white"
+            className="ios-press flex min-h-[44px] items-center justify-center gap-1.5 rounded-[13px] bg-[#2C2C2E] text-[13px] font-semibold text-white"
           >
             <Volume1 className="h-4 w-4 text-white/75" />
             <span>Vol −</span>
@@ -229,7 +258,7 @@ export const MediaPage: React.FC = () => {
           <button
             type="button"
             onClick={() => act('mute')}
-            className={`ios-press flex min-h-[42px] items-center justify-center gap-1.5 rounded-[12px] text-[13px] font-semibold ${
+            className={`ios-press flex min-h-[44px] items-center justify-center gap-1.5 rounded-[13px] text-[13px] font-semibold ${
               muted ? 'bg-[#FF453A]/20 text-[#FF453A]' : 'bg-[#2C2C2E] text-white'
             }`}
           >
@@ -239,7 +268,7 @@ export const MediaPage: React.FC = () => {
           <button
             type="button"
             onClick={() => act('volume_up')}
-            className="ios-press flex min-h-[42px] items-center justify-center gap-1.5 rounded-[12px] bg-[#2C2C2E] text-[13px] font-semibold text-white"
+            className="ios-press flex min-h-[44px] items-center justify-center gap-1.5 rounded-[13px] bg-[#2C2C2E] text-[13px] font-semibold text-white"
           >
             <Volume2 className="h-4 w-4 text-white/75" />
             <span>Vol +</span>
@@ -256,7 +285,7 @@ export const MediaPage: React.FC = () => {
           fillClassName="bg-[#FFD60A]"
         />
 
-        {note && <p className="text-[11px] leading-relaxed text-white/50">{note}</p>}
+        {note && <p className="px-1 text-[11.5px] leading-relaxed text-white/50">{note}</p>}
       </section>
     </div>
   );

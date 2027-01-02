@@ -5,6 +5,7 @@ export type CommandType =
   | 'mouse.move'
   | 'mouse.click'
   | 'mouse.scroll'
+  | 'mouse.zoom'
   | 'mouse.drag'
   | 'mouse.position'
   | 'keyboard.text'

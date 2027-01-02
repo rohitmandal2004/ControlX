@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Send, Delete, CornerDownLeft, Plus, Trash2, Play, Zap } from 'lucide-react';
 import { useControlX } from '../contexts/ControlXContext';
 import { useHaptics } from '../hooks/useHaptics';
+import { IOSSegmentedControl } from '../components/IOSControls';
 
 interface CustomMacro {
   id: string;
@@ -148,13 +149,13 @@ export const KeyboardPage: React.FC = () => {
             autoComplete="off"
             autoCorrect="off"
             placeholder={liveMode ? 'Tap to type with phone keyboard...' : 'Type text then tap Send...'}
-            className="min-h-[42px] flex-1 bg-transparent px-2.5 text-[15px] text-white outline-none placeholder:text-white/38"
+            className="min-h-[42px] flex-1 bg-transparent px-3 text-[15px] text-white outline-none placeholder:text-white/38"
           />
           <button
             type="button"
             onClick={() => setLiveMode((m) => !m)}
             className={`ios-press inline-flex h-9 items-center gap-1 rounded-full px-3 text-[12px] font-semibold ${
-              liveMode ? 'bg-[#0A84FF]/20 text-[#0A84FF]' : 'bg-[#2C2C2E] text-white/65'
+              liveMode ? 'bg-[#0A84FF]/18 text-[#0A84FF]' : 'bg-[#2C2C2E] text-white/65'
             }`}
           >
             <Zap className="h-3.5 w-3.5" />
@@ -163,7 +164,7 @@ export const KeyboardPage: React.FC = () => {
           {!liveMode && (
             <button
               type="submit"
-              className="ios-press flex h-9 w-9 items-center justify-center rounded-full bg-[#0A84FF] text-white"
+              className="ios-btn-primary ios-press flex h-9 w-9 items-center justify-center rounded-full"
               aria-label="Send text"
             >
               <Send className="h-4 w-4" />
@@ -182,11 +183,12 @@ export const KeyboardPage: React.FC = () => {
                 key={mod}
                 type="button"
                 onClick={() => toggleMod(mod)}
-                className={`ios-press min-h-[38px] rounded-[10px] text-[12px] font-semibold uppercase ${
-                  active ? 'bg-[#0A84FF] text-white' : 'bg-[#2C2C2E] text-white/80'
+                className={`ios-press flex min-h-[38px] items-center justify-center gap-1.5 rounded-[10px] text-[12px] font-semibold uppercase ${
+                  active ? 'ios-btn-primary' : 'ios-keycap-secondary text-white/85'
                 }`}
               >
-                {mod}
+                {active && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                <span>{mod}</span>
               </button>
             );
           })}
@@ -204,7 +206,7 @@ export const KeyboardPage: React.FC = () => {
               key={k.key}
               type="button"
               onClick={() => pressKey(k.key)}
-              className="ios-press min-h-[36px] rounded-[9px] bg-[#2C2C2E] text-[12px] font-medium text-white"
+              className="ios-keycap-secondary ios-press min-h-[36px] rounded-[9px] text-[12px] font-medium text-white"
             >
               {k.label}
             </button>
@@ -217,7 +219,7 @@ export const KeyboardPage: React.FC = () => {
               key={dir}
               type="button"
               onClick={() => pressKey(dir)}
-              className="ios-press min-h-[36px] rounded-[9px] bg-[#2C2C2E] text-[12px] font-medium text-white capitalize"
+              className="ios-keycap-secondary ios-press min-h-[36px] rounded-[9px] text-[12px] font-medium text-white capitalize"
             >
               {dir}
             </button>
@@ -226,7 +228,7 @@ export const KeyboardPage: React.FC = () => {
             type="button"
             onClick={() => setShowFnRow((v) => !v)}
             className={`ios-press min-h-[36px] rounded-[9px] text-[12px] font-semibold ${
-              showFnRow ? 'bg-[#0A84FF] text-white' : 'bg-[#2C2C2E] text-white/75'
+              showFnRow ? 'ios-btn-primary' : 'ios-keycap-secondary text-white/78'
             }`}
           >
             F1–12
@@ -240,7 +242,7 @@ export const KeyboardPage: React.FC = () => {
                 key={fnKey}
                 type="button"
                 onClick={() => pressKey(fnKey)}
-                className="ios-press min-h-[34px] rounded-[8px] bg-[#3A3A3C] text-[11px] font-semibold text-white uppercase"
+                className="ios-keycap ios-press min-h-[34px] rounded-[8px] text-[11px] font-semibold text-white uppercase"
               >
                 {fnKey}
               </button>
@@ -249,39 +251,28 @@ export const KeyboardPage: React.FC = () => {
         )}
       </div>
 
-      {/* Clean iOS Dark Keycap QWERTY / Numpad */}
-      <div className="ios-card space-y-2 p-2.5">
-        <div className="grid grid-cols-2 rounded-[10px] bg-[#2C2C2E] p-[3px]">
-          <button
-            type="button"
-            onClick={() => setPadMode('qwerty')}
-            className={`min-h-[32px] rounded-[7px] text-[12px] font-semibold transition-colors ${
-              padMode === 'qwerty' ? 'bg-[#3A3A3C] text-white' : 'text-white/55'
-            }`}
-          >
-            ABC Keyboard
-          </button>
-          <button
-            type="button"
-            onClick={() => setPadMode('numpad')}
-            className={`min-h-[32px] rounded-[7px] text-[12px] font-semibold transition-colors ${
-              padMode === 'numpad' ? 'bg-[#3A3A3C] text-white' : 'text-white/55'
-            }`}
-          >
-            123 Numpad
-          </button>
-        </div>
+      {/* Sculpted iOS Dark Keycap QWERTY / Numpad */}
+      <div className="ios-card space-y-2.5 p-2.5">
+        <IOSSegmentedControl
+          size="sm"
+          value={padMode}
+          onChange={setPadMode}
+          options={[
+            { id: 'qwerty', label: 'ABC Keyboard' },
+            { id: 'numpad', label: '123 Numpad' },
+          ]}
+        />
 
         {padMode === 'qwerty' ? (
           <div className="space-y-1.5">
             {QWERTY_ROWS.map((row, idx) => (
-              <div key={idx} className="flex justify-center gap-1">
+              <div key={idx} className="flex justify-center gap-1.5">
                 {row.map((ch) => (
                   <button
                     key={ch}
                     type="button"
                     onClick={() => pressKey(ch)}
-                    className="ios-press flex min-h-[42px] flex-1 items-center justify-center rounded-[8px] bg-[#3A3A3C] text-[15px] font-medium text-white uppercase active:bg-[#0A84FF]"
+                    className="ios-keycap ios-press-strong flex min-h-[43px] flex-1 items-center justify-center rounded-[8px] text-[15.5px] font-medium text-white uppercase active:bg-[#0A84FF]"
                   >
                     {ch}
                   </button>
@@ -300,8 +291,8 @@ export const KeyboardPage: React.FC = () => {
                       key={ch}
                       type="button"
                       onClick={() => pressKey(ch)}
-                      className={`font-mono-num ios-press flex min-h-[48px] items-center justify-center rounded-[10px] text-[18px] font-semibold active:bg-[#0A84FF] active:text-white ${
-                        isOp ? 'bg-[#2C2C2E] text-[#0A84FF]' : 'bg-[#3A3A3C] text-white'
+                      className={`font-mono-num ios-press-strong flex min-h-[48px] items-center justify-center rounded-[10px] text-[18px] font-semibold active:bg-[#0A84FF] active:text-white ${
+                        isOp ? 'ios-keycap-secondary text-[#0A84FF]' : 'ios-keycap text-white'
                       }`}
                     >
                       {ch}
@@ -317,7 +308,7 @@ export const KeyboardPage: React.FC = () => {
           <button
             type="button"
             onClick={() => pressKey('backspace')}
-            className="ios-press flex min-h-[42px] items-center justify-center rounded-[8px] bg-[#2C2C2E] text-white"
+            className="ios-keycap-secondary ios-press flex min-h-[43px] items-center justify-center rounded-[8px] text-white"
             aria-label="Backspace"
           >
             <Delete className="h-4.5 w-4.5" />
@@ -325,14 +316,14 @@ export const KeyboardPage: React.FC = () => {
           <button
             type="button"
             onClick={() => pressKey(padMode === 'numpad' ? 'tab' : 'space')}
-            className="ios-press col-span-3 flex min-h-[42px] items-center justify-center rounded-[8px] bg-[#3A3A3C] text-[13px] font-medium text-white/80"
+            className="ios-keycap ios-press col-span-3 flex min-h-[43px] items-center justify-center rounded-[8px] text-[13.5px] font-medium text-white/85"
           >
             {padMode === 'numpad' ? 'Tab' : 'space'}
           </button>
           <button
             type="button"
             onClick={() => pressKey('enter')}
-            className="ios-press flex min-h-[42px] items-center justify-center rounded-[8px] bg-[#0A84FF] text-white"
+            className="ios-btn-primary ios-press flex min-h-[43px] items-center justify-center rounded-[8px]"
             aria-label="Enter"
           >
             <CornerDownLeft className="h-4.5 w-4.5" />
@@ -347,7 +338,7 @@ export const KeyboardPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowMacroForm((s) => !s)}
-            className="ios-press inline-flex items-center gap-1 text-[12px] font-semibold text-[#0A84FF]"
+            className="ios-press inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#0A84FF]"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Add</span>
@@ -355,7 +346,7 @@ export const KeyboardPage: React.FC = () => {
         </div>
 
         {showMacroForm && (
-          <form onSubmit={addMacro} className="space-y-2 rounded-[14px] bg-[#2C2C2E] p-3">
+          <form onSubmit={addMacro} className="space-y-2 rounded-[14px] bg-[#262629] p-3">
             <input
               type="text"
               value={newMacroLabel}
@@ -374,7 +365,7 @@ export const KeyboardPage: React.FC = () => {
             />
             <button
               type="submit"
-              className="ios-press min-h-[38px] w-full rounded-[10px] bg-[#0A84FF] text-xs font-semibold text-white"
+              className="ios-btn-primary ios-press min-h-[38px] w-full rounded-[10px] text-xs font-semibold"
             >
               Save Macro
             </button>
@@ -387,7 +378,7 @@ export const KeyboardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => runMacro(m)}
-                className="ios-press flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-[12px] bg-[#2C2C2E] px-2 text-[12px] font-semibold text-white"
+                className="ios-keycap-secondary ios-press flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-[12px] px-2 text-[12.5px] font-semibold text-white"
               >
                 <Play className="h-3 w-3 text-[#0A84FF]" />
                 <span className="truncate">{m.label}</span>

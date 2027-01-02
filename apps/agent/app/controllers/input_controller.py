@@ -239,6 +239,21 @@ class InputController:
             self._record_virtual("mouse.scroll", dx=ix, dy=iy)
         return {"dx": ix, "dy": iy}
 
+    def zoom(self, delta: float) -> dict[str, Any]:
+        step = int(round(delta))
+        if step == 0:
+            return {"delta": 0}
+        if self._use_win32:
+            wheel_delta = max(-600, min(600, step * 24))
+            self._send_win32_inputs(
+                INPUT(type=INPUT_KEYBOARD, ki=KEYBDINPUT(VK_MAP["ctrl"], 0, 0, 0, None)),
+                INPUT(type=INPUT_MOUSE, mi=MOUSEINPUT(0, 0, wheel_delta & 0xFFFFFFFF, MOUSEEVENTF_WHEEL, 0, None)),
+                INPUT(type=INPUT_KEYBOARD, ki=KEYBDINPUT(VK_MAP["ctrl"], 0, KEYEVENTF_KEYUP, 0, None)),
+            )
+        else:
+            self._record_virtual("mouse.zoom", delta=step)
+        return {"delta": step}
+
     def drag(self, state: str, dx: float = 0.0, dy: float = 0.0, button: str = "left") -> dict[str, Any]:
         btn = button.lower()
         if btn not in ("left", "right"):

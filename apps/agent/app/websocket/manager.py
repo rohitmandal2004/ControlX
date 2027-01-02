@@ -29,7 +29,7 @@ from app.websocket.protocol import (
 
 logger = logging.getLogger("controlx.ws")
 
-HIGH_FREQ_COMMANDS = {"mouse.move", "mouse.scroll", "mouse.drag", "presentation.laser", "screen.input"}
+HIGH_FREQ_COMMANDS = {"mouse.move", "mouse.scroll", "mouse.zoom", "mouse.drag", "presentation.laser", "screen.input"}
 SENSITIVE_COMMANDS = {"system.power", "system.launch"}
 
 PERMISSION_BY_PREFIX = {
@@ -262,6 +262,9 @@ class WebSocketManager:
             return make_ack(cmd.request_id, res)
         if t == "mouse.scroll":
             res = self.input_ctrl.scroll(float(p.get("dx", 0)), float(p.get("dy", 0)))
+            return None if no_ack else make_ack(cmd.request_id, res)
+        if t == "mouse.zoom":
+            res = self.input_ctrl.zoom(float(p.get("delta", 0)))
             return None if no_ack else make_ack(cmd.request_id, res)
         if t == "mouse.drag":
             state = str(p.get("state", "move"))

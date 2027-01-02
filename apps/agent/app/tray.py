@@ -17,23 +17,42 @@ logger = logging.getLogger("controlx.tray")
 
 
 def _create_tray_icon_image() -> Image.Image:
-    # Render 4x supersampled desktop + mouse pointer click icon for razor-sharp tray icon
+    # Prefer the high-resolution bundled controlx.ico for exact brand consistency
+    from pathlib import Path
+    import sys
+
+    candidates = [
+        Path(__file__).resolve().parents[1] / "controlx.ico",
+        Path(getattr(sys, "_MEIPASS", "")) / "controlx.ico",
+        Path(sys.executable).resolve().parent / "controlx.ico",
+    ]
+    for ico_path in candidates:
+        if ico_path.is_file():
+            try:
+                with Image.open(ico_path) as ico:
+                    return ico.convert("RGBA").resize((64, 64), Image.Resampling.LANCZOS)
+            except Exception:
+                pass
+
+    # Fallback: 4x supersampled obsidian squircle + sapphire display + ripples + sculpted cursor
     s = 256
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
-    draw.rounded_rectangle([8, 8, s - 8, s - 8], radius=60, fill=(28, 28, 30, 255), outline=(58, 58, 60, 255), width=8)
-    # Desktop screen
-    draw.rounded_rectangle([44, 52, 196, 156], radius=18, fill=(10, 132, 255, 48), outline=(229, 229, 234, 255), width=11)
+    draw.rounded_rectangle([8, 8, s - 8, s - 8], radius=58, fill=(22, 22, 25, 255), outline=(64, 64, 70, 255), width=5)
     # Stand
-    draw.line([(118, 156), (118, 176)], fill=(142, 142, 147, 255), width=11)
-    draw.line([(96, 176), (140, 176)], fill=(142, 142, 147, 255), width=11)
-    # Blue click rays around tip (140, 114)
-    draw.line([(140, 76), (140, 93)], fill=(10, 132, 255, 255), width=11)
-    draw.line([(109, 86), (121, 98)], fill=(10, 132, 255, 255), width=11)
-    draw.line([(101, 117), (118, 117)], fill=(10, 132, 255, 255), width=11)
-    # White mouse pointer arrow clicking desktop
-    ptr = [(140, 114), (140, 198), (162, 177), (177, 207), (192, 200), (177, 170), (204, 168)]
-    draw.polygon(ptr, fill=(255, 255, 255, 255), outline=(28, 28, 30, 255))
+    draw.polygon([(118, 162), (138, 162), (142, 187), (114, 187)], fill=(132, 132, 138, 255))
+    draw.rounded_rectangle([92, 185, 164, 194], radius=5, fill=(161, 161, 166, 255))
+    # Display bezel + sapphire screen
+    draw.rounded_rectangle([38, 46, 218, 162], radius=22, fill=(209, 209, 214, 255))
+    draw.rounded_rectangle([44, 52, 212, 156], radius=16, fill=(10, 132, 255, 255))
+    # Concentric tap ripples
+    cx, cy = 144, 108
+    draw.ellipse([cx - 42, cy - 42, cx + 42, cy + 42], outline=(255, 255, 255, 95), width=5)
+    draw.ellipse([cx - 23, cy - 23, cx + 23, cy + 23], outline=(255, 255, 255, 170), width=6)
+    draw.ellipse([cx - 8, cy - 8, cx + 8, cy + 8], fill=(255, 255, 255, 230))
+    # Sculpted pointer
+    ptr = [(145, 110), (143, 176), (160, 160), (174, 193), (189, 186), (175, 154), (201, 150)]
+    draw.polygon(ptr, fill=(255, 255, 255, 255), outline=(10, 18, 32, 210))
     return img.resize((64, 64), Image.Resampling.LANCZOS)
 
 

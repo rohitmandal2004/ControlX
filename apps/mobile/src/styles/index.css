@@ -4,23 +4,32 @@
   /* Authentic Apple iOS Dark Mode Palette — Crisp, Zero Slop */
   --ios-bg: #000000;
   --ios-card: #1C1C1E;
+  --ios-card-deep: #161618;
   --ios-elevated: #2C2C2E;
   --ios-fill: #3A3A3C;
-  --ios-separator: rgba(84, 84, 88, 0.45);
-  --ios-hairline: rgba(255, 255, 255, 0.08);
+  --ios-fill-subtle: rgba(120, 120, 128, 0.24);
+  --ios-separator: rgba(84, 84, 88, 0.48);
+  --ios-hairline: rgba(255, 255, 255, 0.075);
+  --ios-specular: rgba(255, 255, 255, 0.11);
 
-  /* iOS Labels */
+  /* iOS Semantic Labels */
   --ios-label: #FFFFFF;
-  --ios-label-secondary: rgba(235, 235, 245, 0.6);
+  --ios-label-secondary: rgba(235, 235, 245, 0.62);
   --ios-label-tertiary: rgba(235, 235, 245, 0.36);
 
-  /* Semantic System Colors */
+  /* Authentic iOS Dark System Colors */
   --ios-blue: #0A84FF;
   --ios-green: #30D158;
   --ios-orange: #FF9F0A;
   --ios-red: #FF453A;
+  --ios-pink: #FF375F;
+  --ios-indigo: #5E5CE6;
+  --ios-teal: #64D2FF;
+  --ios-yellow: #FFD60A;
 
+  /* Apple Fluid Easing Curves */
   --ease-ios: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 * {
@@ -50,6 +59,13 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
+/* SF Pro Optical Type Ramp */
+.ios-title-xl {
+  font-weight: 700;
+  letter-spacing: -0.034em;
+  line-height: 1.08;
+}
+
 .ios-title-lg {
   font-weight: 700;
   letter-spacing: -0.028em;
@@ -58,68 +74,156 @@ body,
 
 .ios-title-md {
   font-weight: 600;
-  letter-spacing: -0.018em;
+  letter-spacing: -0.02em;
   line-height: 1.2;
 }
 
 .ios-section-label {
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--ios-label-secondary);
 }
 
-/* Solid native iOS grouped card — zero nested backdrop-filter GPU stutter */
+/* Tactile iOS Grouped Card — Crisp Hairline + Subtle Top Specular Edge */
 .ios-card {
   background-color: var(--ios-card);
-  border: 1px solid var(--ios-hairline);
-  border-radius: 20px;
+  border: 0.5px solid var(--ios-hairline);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 0.5px 0 var(--ios-specular),
+    0 1px 3px rgba(0, 0, 0, 0.32);
+}
+
+/* Elevated iOS Material Card (Hero / Primary Focal Surface) */
+.ios-card-elevated {
+  background: linear-gradient(180deg, #212124 0%, #19191C 100%);
+  border: 0.5px solid rgba(255, 255, 255, 0.1);
+  border-radius: 24px;
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.14),
+    0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
 .ios-subtle {
-  background-color: var(--ios-elevated);
-  border-radius: 14px;
+  background-color: rgba(255, 255, 255, 0.055);
+  border: 0.5px solid rgba(255, 255, 255, 0.05);
+  border-radius: 15px;
 }
 
-/* Translucent chrome ONLY where content scrolls underneath (Apple Design §12) */
+/* iOS Primary Pill / Button with Subtle Top Rim */
+.ios-btn-primary {
+  background-color: var(--ios-blue);
+  color: #FFFFFF;
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.28),
+    0 2px 10px rgba(10, 132, 255, 0.24);
+}
+
+.ios-btn-primary:active {
+  background-color: #0070E0;
+}
+
+/* Translucent Chrome ONLY Where Content Scrolls Underneath (Apple Design §12) */
 .ios-bar-top {
-  background: rgba(18, 18, 20, 0.84);
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  background: rgba(14, 14, 16, 0.78);
+  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
   border-bottom: 0.5px solid var(--ios-separator);
 }
 
 .ios-tab-bar {
-  background: rgba(22, 22, 24, 0.88);
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
-  border-top: 0.5px solid var(--ios-separator);
+  background: rgba(18, 18, 20, 0.84);
+  backdrop-filter: blur(26px) saturate(195%);
+  -webkit-backdrop-filter: blur(26px) saturate(195%);
+  border-top: 0.5px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.06);
 }
 
-/* Instant GPU-only press feedback */
+/* Frosted iOS Action Sheet / Modal Material */
+.ios-sheet {
+  background: rgba(34, 34, 38, 0.9);
+  backdrop-filter: blur(30px) saturate(190%);
+  -webkit-backdrop-filter: blur(30px) saturate(190%);
+  border: 0.5px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.14),
+    0 20px 44px rgba(0, 0, 0, 0.65);
+}
+
+/* Authentic iOS Segmented Control */
+.ios-segmented {
+  background-color: rgba(118, 118, 128, 0.24);
+  border-radius: 11px;
+  padding: 2.5px;
+  border: 0.5px solid rgba(255, 255, 255, 0.05);
+}
+
+.ios-segmented-active {
+  background-color: #3A3A3D;
+  color: #FFFFFF;
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.42),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.16);
+}
+
+/* Physical Tactile Keycap */
+.ios-keycap {
+  background-color: #3A3A3C;
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.62),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.14);
+}
+
+.ios-keycap-secondary {
+  background-color: #2A2A2D;
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.58),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* Instant GPU-Only Press Feedback (Apple Design §1) */
 .ios-press {
-  transition: transform 110ms var(--ease-ios), opacity 110ms ease, background-color 120ms ease;
+  transition:
+    transform 110ms var(--ease-ios),
+    opacity 110ms ease,
+    background-color 140ms ease;
 }
 
 .ios-press:active {
   transform: scale(0.97);
 }
 
+.ios-press-strong {
+  transition:
+    transform 105ms var(--ease-ios),
+    opacity 110ms ease,
+    background-color 140ms ease;
+}
+
+.ios-press-strong:active {
+  transform: scale(0.94);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .ios-hover:hover {
-    background-color: #252528;
+    background-color: #232326;
   }
 }
 
-/* Matte anodized Magic Trackpad surface — zero GPU-heavy layered filters */
+/* Matte Anodized Magic Trackpad Surface — Zero GPU-Heavy Layered Filters */
 .ios-trackpad {
-  background-color: #161618;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 24px;
+  background: linear-gradient(180deg, #17171A 0%, #121215 100%);
+  border: 0.5px solid rgba(255, 255, 255, 0.11);
+  border-radius: 26px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 4px 16px rgba(0, 0, 0, 0.35);
 }
 
-/* Native iOS Toggle Switch (pure GPU transform, zero layout thrashing) */
+/* Native iOS Toggle Switch (Pure GPU Transform, Zero Layout Thrashing) */
 .ios-switch {
   position: relative;
   display: inline-flex;
@@ -129,7 +233,7 @@ body,
   padding: 2px;
   border-radius: 9999px;
   background-color: rgba(120, 120, 128, 0.36);
-  transition: background-color 180ms ease;
+  transition: background-color 190ms ease;
   flex-shrink: 0;
   cursor: pointer;
 }
@@ -143,9 +247,11 @@ body,
   height: 27px;
   border-radius: 9999px;
   background-color: #FFFFFF;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.32);
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.28),
+    0 1px 1px rgba(0, 0, 0, 0.16);
   transform: translate3d(0, 0, 0);
-  transition: transform 200ms var(--ease-ios);
+  transition: transform 210ms var(--ease-ios);
   will-change: transform;
 }
 
@@ -153,7 +259,7 @@ body,
   transform: translate3d(20px, 0, 0);
 }
 
-/* Safe areas */
+/* Safe Areas */
 .safe-pb {
   padding-bottom: max(env(safe-area-inset-bottom, 0px), 10px);
 }
@@ -162,7 +268,7 @@ body,
   padding-top: max(env(safe-area-inset-top, 0px), 10px);
 }
 
-/* Crisp iOS range slider */
+/* Crisp iOS Range Slider */
 input[type="range"].ios-slider {
   -webkit-appearance: none;
   appearance: none;
@@ -179,24 +285,72 @@ input[type="range"].ios-slider::-webkit-slider-thumb {
   height: 26px;
   border-radius: 9999px;
   background: #FFFFFF;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.45),
+    0 0.5px 1px rgba(0, 0, 0, 0.2);
   cursor: pointer;
 }
 
-/* iOS Control Center wide capsule slider */
+/* iOS Control Center Wide Capsule Slider */
 .ios-cc-slider {
   position: relative;
-  height: 48px;
-  border-radius: 14px;
-  background: #2C2C2E;
+  height: 54px;
+  border-radius: 16px;
+  background: #2A2A2E;
+  border: 0.5px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
   overflow: hidden;
   touch-action: none;
   user-select: none;
+  transition: transform 180ms var(--ease-ios);
+  will-change: transform;
+}
+
+.ios-cc-slider[data-dragging="true"] {
+  transform: scale(1.015);
+}
+
+/* Fluid Screen Entrance (GPU Only, Under 200ms) */
+@keyframes iosScreenEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ios-screen-enter {
+  animation: iosScreenEnter 190ms var(--ease-ios) both;
+}
+
+@keyframes iosSheetRise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ios-sheet-rise {
+  animation: iosSheetRise 220ms var(--ease-drawer) both;
+}
+
+/* Subtle Custom Scrollbar for Desktop Testing */
+::-webkit-scrollbar {
+  width: 0px;
+  height: 0px;
 }
 
 @media (prefers-reduced-transparency: reduce) {
   .ios-bar-top,
-  .ios-tab-bar {
+  .ios-tab-bar,
+  .ios-sheet {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     background: #1C1C1E !important;
@@ -205,8 +359,14 @@ input[type="range"].ios-slider::-webkit-slider-thumb {
 
 @media (prefers-reduced-motion: reduce) {
   .ios-press:active,
-  .ios-switch-thumb {
+  .ios-press-strong:active,
+  .ios-switch-thumb,
+  .ios-cc-slider[data-dragging="true"] {
     transition: none;
     transform: none;
+  }
+  .ios-screen-enter,
+  .ios-sheet-rise {
+    animation: none;
   }
 }

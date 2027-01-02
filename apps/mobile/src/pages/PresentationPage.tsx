@@ -13,6 +13,7 @@ import {
 import { useControlX } from '../contexts/ControlXContext';
 import { useHaptics } from '../hooks/useHaptics';
 import { useWakeLock } from '../hooks/useWakeLock';
+import { hasNativeAndroidBridge, setNativeVolumeKeysEnabled } from '../services/nativeBridge';
 
 export const PresentationPage: React.FC = () => {
   const { sendCommand, sendFast, touchpadPrefs } = useControlX();
@@ -23,6 +24,22 @@ export const PresentationPage: React.FC = () => {
   const [elapsedSec, setElapsedSec] = useState(0);
   const laserDotRef = useRef<HTMLDivElement | null>(null);
   const lastLaserSent = useRef(0);
+  const isNativeAndroid = hasNativeAndroidBridge();
+
+  useEffect(() => {
+    if (!isNativeAndroid) return;
+    setNativeVolumeKeysEnabled(true);
+    const onHwVolume = (ev: Event) => {
+      const dir = (ev as CustomEvent<'up' | 'down'>).detail;
+      haptic(14);
+      sendCommand('presentation.action', { action: dir === 'down' ? 'next' : 'previous' }).catch(() => {});
+    };
+    window.addEventListener('controlx-hw-volume', onHwVolume);
+    return () => {
+      window.removeEventListener('controlx-hw-volume', onHwVolume);
+      setNativeVolumeKeysEnabled(false);
+    };
+  }, [isNativeAndroid, haptic, sendCommand]);
 
   useEffect(() => {
     if (!timerRunning) return;
@@ -63,14 +80,14 @@ export const PresentationPage: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Slide Timer */}
-      <section className="ios-card flex items-center justify-between p-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#30D158]/15 text-[#30D158]">
+      <section className="ios-card-elevated flex items-center justify-between p-4">
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-11 w-11 items-center justify-center rounded-[13px] bg-[#30D158]/16 text-[#30D158]">
             <Timer className="h-5 w-5" />
           </div>
           <div>
             <div className="ios-section-label">Slide Timer</div>
-            <div className="font-mono-num text-[24px] font-bold tracking-tight text-white">
+            <div className="font-mono-num text-[26px] font-bold tracking-tight text-white">
               {formatTimer(elapsedSec)}
             </div>
           </div>
@@ -91,7 +108,7 @@ export const PresentationPage: React.FC = () => {
               setTimerRunning(false);
               setElapsedSec(0);
             }}
-            className="ios-press flex h-9 w-9 items-center justify-center rounded-full bg-[#2C2C2E] text-white/75"
+            className="ios-press flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.08] text-white/75"
             aria-label="Reset timer"
           >
             <RotateCcw className="h-4 w-4" />
@@ -100,11 +117,11 @@ export const PresentationPage: React.FC = () => {
       </section>
 
       {/* Slideshow Controls */}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-2.5">
         <button
           type="button"
           onClick={() => trigger('start')}
-          className="ios-press flex min-h-[44px] items-center justify-center gap-1.5 rounded-[14px] bg-[#30D158]/18 text-[13px] font-semibold text-[#30D158]"
+          className="ios-press flex min-h-[46px] items-center justify-center gap-1.5 rounded-[15px] bg-[#30D158]/16 text-[13.5px] font-semibold text-[#30D158]"
         >
           <Play className="h-3.5 w-3.5 fill-current" />
           <span>Start</span>
@@ -112,7 +129,7 @@ export const PresentationPage: React.FC = () => {
         <button
           type="button"
           onClick={() => trigger('black_screen')}
-          className="ios-press flex min-h-[44px] items-center justify-center gap-1.5 rounded-[14px] bg-[#1C1C1E] border border-white/10 text-[13px] font-semibold text-white"
+          className="ios-card ios-press flex min-h-[46px] items-center justify-center gap-1.5 rounded-[15px] text-[13.5px] font-semibold text-white"
         >
           <MonitorOff className="h-3.5 w-3.5 text-white/70" />
           <span>Blank</span>
@@ -120,36 +137,43 @@ export const PresentationPage: React.FC = () => {
         <button
           type="button"
           onClick={() => trigger('exit')}
-          className="ios-press flex min-h-[44px] items-center justify-center gap-1.5 rounded-[14px] bg-[#FF453A]/18 text-[13px] font-semibold text-[#FF453A]"
+          className="ios-press flex min-h-[46px] items-center justify-center gap-1.5 rounded-[15px] bg-[#FF453A]/16 text-[13.5px] font-semibold text-[#FF453A]"
         >
           <Square className="h-3.5 w-3.5 fill-current" />
           <span>Exit</span>
         </button>
       </div>
 
-      {/* Slide Navigation */}
-      <div className="grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={() => trigger('previous')}
-          className="ios-card ios-press flex min-h-[120px] flex-col items-center justify-center gap-2 text-white"
-        >
-          <ChevronLeft className="h-8 w-8 text-white/70" />
-          <span className="text-[15px] font-semibold">Previous</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => trigger('next')}
-          className="ios-press flex min-h-[120px] flex-col items-center justify-center gap-2 rounded-[20px] bg-[#0A84FF] text-white"
-        >
-          <ChevronRight className="h-8 w-8" />
-          <span className="text-[15px] font-semibold">Next Slide</span>
-        </button>
+      {/* Large Thumb-Friendly Slide Paddles */}
+      <div className="space-y-2">
+        {isNativeAndroid && (
+          <div className="px-1 text-center text-[11.5px] font-medium text-[#0A84FF]">
+            Phone Volume buttons active · Vol Down = Next · Vol Up = Previous
+          </div>
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => trigger('previous')}
+            className="ios-card ios-press-strong flex min-h-[128px] flex-col items-center justify-center gap-2 text-white"
+          >
+            <ChevronLeft className="h-8 w-8 text-white/75" />
+            <span className="text-[15.5px] font-semibold tracking-[-0.015em]">Previous</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => trigger('next')}
+            className="ios-btn-primary ios-press-strong flex min-h-[128px] flex-col items-center justify-center gap-2 rounded-[22px]"
+          >
+            <ChevronRight className="h-8 w-8" />
+            <span className="text-[15.5px] font-semibold tracking-[-0.015em]">Next Slide</span>
+          </button>
+        </div>
       </div>
 
-      {/* Laser Pointer Pad */}
+      {/* Matte Laser Pointer Pad */}
       <section className="space-y-2">
-        <div className="flex items-center justify-between px-1">
+        <div className="flex items-center justify-between px-1.5">
           <div className="flex items-center gap-1.5">
             <Crosshair className="h-3.5 w-3.5 text-[#FF453A]" />
             <span className="ios-section-label">Laser Pointer</span>
@@ -157,7 +181,7 @@ export const PresentationPage: React.FC = () => {
           <button
             type="button"
             onClick={() => trigger('fullscreen')}
-            className="ios-press inline-flex items-center gap-1 text-[12px] font-semibold text-[#0A84FF]"
+            className="ios-press inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#0A84FF]"
           >
             <Maximize2 className="h-3.5 w-3.5" />
             <span>Fullscreen</span>
@@ -170,13 +194,13 @@ export const PresentationPage: React.FC = () => {
           onTouchEnd={(e) => handleLaserTouch(e, false)}
           className="ios-trackpad relative h-44 touch-none overflow-hidden select-none"
         >
-          <div className="pointer-events-none flex h-full items-center justify-center text-[12px] text-white/40">
+          <div className="pointer-events-none flex h-full items-center justify-center text-[12.5px] font-medium text-white/40">
             Touch and drag to aim laser pointer
           </div>
           <div
             ref={laserDotRef}
             style={{ opacity: 0, willChange: 'transform, opacity' }}
-            className="pointer-events-none absolute top-0 left-0 h-5 w-5 rounded-full bg-[#FF453A]"
+            className="pointer-events-none absolute top-0 left-0 h-5 w-5 rounded-full bg-[#FF453A] ring-4 ring-[#FF453A]/30"
           />
         </div>
       </section>

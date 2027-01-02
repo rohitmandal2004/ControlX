@@ -1,10 +1,16 @@
 package com.controlx.remote;
 
+import android.app.DownloadManager;
+import android.content.Context;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
+import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
@@ -22,6 +28,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
+    private volatile boolean volumeKeysIntercepted = false;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -39,6 +47,48 @@ public class MainActivity extends BridgeActivity {
             settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
             this.bridge.getWebView().addJavascriptInterface(new NativeBridge(), "ControlXNative");
         }
+
+        // Route Android hardware/gesture Back press into ControlX web navigation
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (bridge != null && bridge.getWebView() != null) {
+                    bridge.getWebView().evaluateJavascript(
+                        "(function(){ return typeof window.__controlxHandleBack === 'function' ? window.__controlxHandleBack() : false; })();",
+                        result -> {
+                            if (!"true".equals(result)) {
+                                moveTaskToBack(true);
+                            }
+                        }
+                    );
+                } else {
+                    moveTaskToBack(true);
+                }
+            }
+        });
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (volumeKeysIntercepted) {
+            int code = event.getKeyCode();
+            if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    final String dir = (code == KeyEvent.KEYCODE_VOLUME_UP) ? "up" : "down";
+                    if (this.bridge != null && this.bridge.getWebView() != null) {
+                        this.bridge.getWebView().post(() ->
+                            this.bridge.getWebView().evaluateJavascript(
+                                "window.dispatchEvent(new CustomEvent('controlx-hw-volume', { detail: '" + dir + "' }));",
+                                null
+                            )
+                        );
+                    }
+                }
+                // Consume both ACTION_DOWN and ACTION_UP so Android phone volume bar does not appear
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     public class NativeBridge {
@@ -54,6 +104,39 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public void setVolumeKeysEnabled(final boolean enabled) {
+            volumeKeysIntercepted = enabled;
+        }
+
+        @JavascriptInterface
+        public void finishApp() {
+            runOnUiThread(() -> moveTaskToBack(true));
+        }
+
+        @JavascriptInterface
+        public boolean downloadFile(final String url, final String filename, final String token) {
+            try {
+                String safeName = filename == null ? "download" : filename.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
+                if (safeName.isEmpty()) safeName = "download";
+                DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
+                if (token != null && !token.isEmpty()) {
+                    req.addRequestHeader("Authorization", "Bearer " + token);
+                }
+                req.setTitle(safeName);
+                req.setDescription("Downloading from laptop via ControlX");
+                req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, safeName);
+                DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+                if (dm != null) {
+                    dm.enqueue(req);
+                    return true;
+                }
+            } catch (Exception ignored) {
+            }
+            return false;
+        }
+
+        @JavascriptInterface
         public String discoverLaptops(int timeoutMs) {
             int clampedTimeout = Math.max(400, Math.min(timeoutMs, 2500));
             JSONArray results = new JSONArray();
@@ -66,7 +149,6 @@ public class MainActivity extends BridgeActivity {
 
                 byte[] payload = "CONTROLX_DISCOVER".getBytes(StandardCharsets.UTF_8);
 
-                // Broadcast to global 255.255.255.255 and every active subnet broadcast address
                 Set<InetAddress> targets = new HashSet<>();
                 targets.add(InetAddress.getByName("255.255.255.255"));
                 try {
@@ -111,7 +193,6 @@ public class MainActivity extends BridgeActivity {
                             }
                         }
                     } catch (SocketTimeoutException ignored) {
-                        // Continue until deadline
                     } catch (Exception ignored) {
                     }
                 }

@@ -1,6 +1,8 @@
-; Inno Setup 6 script for single-file ControlX-Setup.exe Windows Installer
+; Inno Setup 6 script for single-file ControlX-Setup.exe Windows Installer (multi-user safe)
 #define MyAppName "ControlX"
-#define MyAppVersion "1.0.0"
+#ifndef MyAppVersion
+#define MyAppVersion "1.2.0"
+#endif
 #define MyAppPublisher "ControlX"
 #define MyAppExeName "ControlXAgent.exe"
 
@@ -9,10 +11,12 @@ AppId={{8E3D9A61-5B4C-4D2B-9A7F-1F2E3D4C5B6A}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={localappdata}\Programs\{#MyAppName}
+DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\release
 OutputBaseFilename=ControlX-Setup
 SetupIconFile=..\apps\agent\controlx.ico
@@ -42,7 +46,7 @@ Name: "{group}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Parameters: "--tray --open-pair"; IconFilename: "{app}\controlx.ico"; Tasks: desktopicon
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "ControlXAgent"; ValueData: """{app}\{#MyAppExeName}"" --tray"; Flags: uninsdeletevalue; Tasks: startup
+Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "ControlXAgent"; ValueData: """{app}\{#MyAppExeName}"" --tray"; Flags: uninsdeletevalue; Tasks: startup
 
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\configure_firewall.ps1"" -SwitchWifiToPrivate"; Flags: runhidden waituntilterminated; Tasks: firewall

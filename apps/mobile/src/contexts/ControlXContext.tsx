@@ -206,6 +206,27 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return () => window.clearInterval(id);
   }, [connectionState, refreshTelemetry]);
 
+  // Register Android hardware/gesture Back handler so Back navigates cleanly inside ControlX
+  useEffect(() => {
+    window.__controlxHandleBack = () => {
+      if (typeof window.__controlxCloseModal === 'function' && window.__controlxCloseModal()) {
+        return true;
+      }
+      if (screen === 'welcome' || screen === 'dashboard') {
+        return false;
+      }
+      if (screen === 'pair') {
+        setScreen(connectionConfig ? 'dashboard' : 'welcome');
+        return true;
+      }
+      setScreen('dashboard');
+      return true;
+    };
+    return () => {
+      window.__controlxHandleBack = undefined;
+    };
+  }, [screen, connectionConfig]);
+
   const applyQrPrefill = useCallback((prefill: QrPairingPrefill) => setQrPrefill(prefill), []);
   const clearQrPrefill = useCallback(() => setQrPrefill(null), []);
 

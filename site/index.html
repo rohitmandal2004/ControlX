@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ControlX — Wireless Laptop Remote for Windows &amp; Android</title>
+  <meta name="description" content="Turn your Android phone into a low-latency wireless trackpad, keyboard, numpad, live screen viewer, media remote, and two-way file drop for Windows 10/11." />
+  <meta name="theme-color" content="#000000" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #1c1c1e;
+      --surface-2: #2c2c2e;
+      --surface-3: #141416;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f5f5f7;
+      --text-2: #a1a1a6;
+      --text-3: #6e6e73;
+      --blue: #0a84ff;
+      --blue-hover: #2492ff;
+      --green: #30d158;
+      --orange: #ff9f0a;
+      --red: #ff453a;
+      --radius-lg: 22px;
+      --radius-md: 16px;
+      --radius-sm: 12px;
+      --max-w: 1120px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    /* Sticky iOS Translucent Chrome */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(12, 12, 14, 0.78);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand img {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: block;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 14px;
+      color: var(--text-2);
+    }
+
+    .nav-links a:hover {
+      color: var(--text);
+    }
+
+    .nav-gh {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      transition: background 140ms ease, transform 120ms ease;
+    }
+
+    .nav-gh:hover {
+      background: var(--surface-2);
+    }
+
+    .nav-gh:active {
+      transform: scale(0.97);
+    }
+
+    /* Layout Container */
+    .container {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 72px 0 84px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+      gap: 56px;
+      align-items: center;
+    }
+
+    .version-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-2);
+      margin-bottom: 22px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      flex-shrink: 0;
+    }
+
+    .hero h1 {
+      font-size: clamp(38px, 5.2vw, 58px);
+      font-weight: 700;
+      line-height: 1.06;
+      letter-spacing: -0.035em;
+      color: var(--text);
+      margin-bottom: 20px;
+    }
+
+    .hero p.lead {
+      font-size: 18px;
+      line-height: 1.55;
+      color: var(--text-2);
+      max-width: 540px;
+      margin-bottom: 32px;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 52px;
+      padding: 0 22px;
+      border-radius: 14px;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      transition: background 140ms ease, transform 120ms ease, border-color 140ms ease;
+      cursor: pointer;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background: var(--blue);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--blue-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-2);
+    }
+
+    .btn-meta {
+      font-size: 12px;
+      font-weight: 500;
+      opacity: 0.78;
+    }
+
+    .sub-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 18px;
+      font-size: 13px;
+      color: var(--text-3);
+    }
+
+    .sub-links a {
+      color: var(--blue);
+      font-weight: 500;
+    }
+
+    .sub-links a:hover {
+      text-decoration: underline;
+    }
+
+    /* Authentic iOS Phone Preview */
+    .phone-frame {
+      width: 100%;
+      max-width: 344px;
+      margin: 0 auto;
+      background: #0d0d0f;
+      border-radius: 42px;
+      padding: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.75);
+    }
+
+    .phone-screen {
+      background: #000000;
+      border-radius: 30px;
+      padding: 14px 14px 16px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .phone-notch {
+      width: 88px;
+      height: 22px;
+      background: #141416;
+      border-radius: 999px;
+      margin: 0 auto 14px;
+    }
+
+    .phone-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .phone-host {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .phone-host img {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+    }
+
+    .phone-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(48, 209, 88, 0.16);
+      color: var(--green);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .phone-trackpad {
+      height: 146px;
+      border-radius: 18px;
+      background: #141416;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cursor-ring {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(10, 132, 255, 0.65);
+      background: rgba(10, 132, 255, 0.18);
+    }
+
+    .phone-trackpad span {
+      font-size: 11px;
+      color: var(--text-3);
+      font-weight: 500;
+    }
+
+    .phone-paddles {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .phone-paddle {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .phone-nowplaying {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .phone-np-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .phone-np-sub {
+      font-size: 11px;
+      color: var(--text-2);
+    }
+
+    .phone-play {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #ffffff;
+      color: #000000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .phone-dock {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 10px;
+      color: var(--text-3);
+      font-weight: 600;
+    }
+
+    .phone-dock .active {
+      color: var(--blue);
+    }
+
+    /* Sections */
+    .section {
+      padding: 64px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .section-head {
+      max-width: 620px;
+      margin-bottom: 36px;
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--blue);
+      margin-bottom: 10px;
+    }
+
+    .section h2 {
+      font-size: clamp(28px, 3.6vw, 38px);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      margin-bottom: 12px;
+    }
+
+    .section-head p {
+      font-size: 16px;
+      color: var(--text-2);
+    }
+
+    /* 2-Step Setup */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .step-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+    }
+
+    .step-num {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(10, 132, 255, 0.16);
+      color: var(--blue);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 15px;
+      margin-bottom: 16px;
+    }
+
+    .step-card h3 {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+
+    .step-card p {
+      font-size: 14.5px;
+      color: var(--text-2);
+      line-height: 1.55;
+    }
+
+    /* Feature Grid */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+    }
+
+    .icon-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      color: var(--blue);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+
+    .icon-badge.green { color: var(--green); }
+    .icon-badge.orange { color: var(--orange); }
+
+    .card h3 {
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      margin-bottom: 8px;
+    }
+
+    .card p {
+      font-size: 14px;
+      color: var(--text-2);
+      line-height: 1.55;
+    }
+
+    /* Download Band */
+    .download-band {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 28px;
+      flex-wrap: wrap;
+    }
+
+    .download-band h2 {
+      font-size: 28px;
+      margin-bottom: 8px;
+    }
+
+    .download-band p {
+      color: var(--text-2);
+      font-size: 15px;
+      max-width: 480px;
+    }
+
+    .footer {
+      border-top: 1px solid var(--border);
+      padding: 32px 0 48px;
+      color: var(--text-3);
+      font-size: 13px;
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 20px;
+    }
+
+    .footer-links a:hover {
+      color: var(--text);
+    }
+
+    @media (max-width: 900px) {
+      .hero {
+        grid-template-columns: 1fr;
+        padding: 44px 0 56px;
+        gap: 40px;
+      }
+      .features-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .nav-links a.hide-sm {
+        display: none;
+      }
+      .steps-grid,
+      .features-grid {
+        grid-template-columns: 1fr;
+      }
+      .btn {
+        width: 100%;
+      }
+      .download-band {
+        padding: 26px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#" class="brand">
+        <img src="./icon.svg" alt="ControlX logo" />
+        <span>ControlX</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#setup" class="hide-sm">Setup</a>
+        <a href="#features" class="hide-sm">Features</a>
+        <a href="#security" class="hide-sm">Security</a>
+        <a href="https://github.com/rohitmandal2004/ControlX" target="_blank" rel="noopener" class="nav-gh">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.13-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11.02 11.02 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          <span>GitHub</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <section class="hero">
+        <div>
+          <div class="version-pill">
+            <span class="status-dot"></span>
+            <span id="release-badge">v1.2.0 · Windows 10/11 &amp; Android</span>
+          </div>
+          <h1>Control your Windows laptop from your phone.</h1>
+          <p class="lead">
+            A fast, local-first wireless trackpad, keyboard &amp; numpad, live screen viewer, media &amp; slide remote, and two-way Wi-Fi file drop. Zero accounts. Zero cloud relay.
+          </p>
+
+          <div class="cta-row">
+            <a id="dl-win" class="btn btn-primary" href="https://github.com/rohitmandal2004/ControlX/releases/latest/download/ControlX-Setup.exe">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.55 10.5 4.5v7H3v-5.95Zm8.5-1.19L21 3v8.5h-9.5V4.36ZM3 12.5h7.5v7L3 18.45V12.5Zm8.5 0H21V21l-9.5-1.36V12.5Z"/></svg>
+              <span>Download for Windows</span>
+              <span class="btn-meta" id="win-size">.exe</span>
+            </a>
+            <a id="dl-apk" class="btn btn-secondary" href="https://github.com/rohitmandal2004/ControlX/releases/latest/download/ControlX.apk">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+              <span>Download for Android</span>
+              <span class="btn-meta" id="apk-size">.apk</span>
+            </a>
+          </div>
+
+          <div class="sub-links">
+            <span>Free &amp; open source</span>
+            <a href="https://github.com/rohitmandal2004/ControlX/releases/latest" target="_blank" rel="noopener">All release files &amp; portable ZIP →</a>
+          </div>
+        </div>
+
+        <div class="phone-frame" aria-hidden="true">
+          <div class="phone-screen">
+            <div class="phone-notch"></div>
+            <div class="phone-header">
+              <div class="phone-host">
+                <img src="./icon.svg" alt="" />
+                <span>Windows Laptop</span>
+              </div>
+              <div class="phone-pill">
+                <span class="status-dot"></span>
+                <span>4 ms · Wi-Fi</span>
+              </div>
+            </div>
+            <div class="phone-trackpad">
+              <div class="cursor-ring"></div>
+              <span>1-finger move · 2-finger pinch · 3-finger swipe</span>
+            </div>
+            <div class="phone-paddles">
+              <div class="phone-paddle">Left Click</div>
+              <div class="phone-paddle">Right Click</div>
+            </div>
+            <div class="phone-nowplaying">
+              <div>
+                <div class="phone-np-title">Now Playing · Windows</div>
+                <div class="phone-np-sub">Phone Vol buttons active</div>
+              </div>
+              <div class="phone-play">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              </div>
+            </div>
+            <div class="phone-dock">
+              <span class="active">Trackpad</span>
+              <span>Keys</span>
+              <span>Screen</span>
+              <span>Media</span>
+              <span>Share</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="setup" class="section">
+        <div class="section-head">
+          <div class="eyebrow">2-Step Setup</div>
+          <h2>Pair your phone in under a minute.</h2>
+          <p>No IP addresses to type, no account creation, and no extra drivers.</p>
+        </div>
+        <div class="steps-grid">
+          <div class="step-card">
+            <div class="step-num">1</div>
+            <h3>Install on Windows</h3>
+            <p>
+              Run <strong>ControlX-Setup.exe</strong> on your Windows 10 or 11 laptop. It configures local Wi-Fi access automatically, lives quietly in your system tray, and opens your private Laptop QR Hub.
+            </p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">2</div>
+            <h3>Scan QR with ControlX Android</h3>
+            <p>
+              Install <strong>ControlX.apk</strong> on your Android phone (or scan the QR directly from the Laptop Hub). Tap <strong>Scan QR Code</strong> on the same Wi-Fi and start controlling immediately.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="features" class="section">
+        <div class="section-head">
+          <div class="eyebrow">Built for Daily Use</div>
+          <h2>Everything you need in one lightweight remote.</h2>
+          <p>Designed to feel native, responsive, and clutter-free on OLED smartphones.</p>
+        </div>
+        <div class="features-grid">
+          <article class="card">
+            <div class="icon-badge">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 9-7 1.5L9.5 21 5 3z"/></svg>
+            </div>
+            <h3>Precision Trackpad &amp; Gestures</h3>
+            <p>Sub-pixel cursor movement, drag lock, 2-finger scroll &amp; pinch-to-zoom, and 3-finger swipes for Task View, Show Desktop, and Virtual Desktops.</p>
+          </article>
+
+          <article class="card">
+            <div class="icon-badge">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h8"/></svg>
+            </div>
+            <h3>Keyboard &amp; 123 Numpad</h3>
+            <p>Switch cleanly between full QWERTY typing, sticky modifiers (Ctrl, Alt, Shift, Win), shortcuts, macros, and a dedicated numeric keypad.</p>
+          </article>
+
+          <article class="card">
+            <div class="icon-badge green">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+            </div>
+            <h3>Live Screen View</h3>
+            <p>Stream your laptop display to your phone over WebRTC, pick monitors, tune resolution &amp; FPS, and tap directly on screen elements.</p>
+          </article>
+
+          <article class="card">
+            <div class="icon-badge orange">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            </div>
+            <h3>Media &amp; Hardware Volume Remote</h3>
+            <p>Live Windows Now Playing info, smooth volume &amp; brightness sliders, and physical Android Volume buttons to control laptop volume or presentation slides.</p>
+          </article>
+
+          <article class="card">
+            <div class="icon-badge green">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            </div>
+            <h3>Two-Way Clipboard &amp; File Transfer</h3>
+            <p>Copy or paste text and OTPs in either direction, drop photos straight to Downloads\ControlX, or download files from your laptop back to your phone.</p>
+          </article>
+
+          <article class="card" id="security">
+            <div class="icon-badge">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <h3>Local-First Security</h3>
+            <p>All traffic stays on your Wi-Fi (or optional private Tailscale VPN). Protected by one-time 6-digit PINs, SHA-256 hashed tokens, per-device permissions, and instant revoke.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="download-band">
+          <div>
+            <h2>Ready to try ControlX?</h2>
+            <p>Download the Windows installer and Android app from GitHub Releases. Need remote access away from home? Pair it with Tailscale HTTPS.</p>
+          </div>
+          <div class="cta-row" style="margin-bottom: 0;">
+            <a class="btn btn-primary" href="https://github.com/rohitmandal2004/ControlX/releases/latest/download/ControlX-Setup.exe">
+              <span>Windows Installer</span>
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/rohitmandal2004/ControlX/releases/latest/download/ControlX.apk">
+              <span>Android APK</span>
+            </a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>ControlX · Local Wireless Laptop Remote</span>
+      <div class="footer-links">
+        <a href="https://github.com/rohitmandal2004/ControlX" target="_blank" rel="noopener">Source Code</a>
+        <a href="https://github.com/rohitmandal2004/ControlX/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/rohitmandal2004/ControlX/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">Deployment Guide</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      fetch('https://api.github.com/repos/rohitmandal2004/ControlX/releases/latest')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (rel) {
+          if (!rel || !rel.tag_name) return;
+          var badge = document.getElementById('release-badge');
+          if (badge) badge.textContent = rel.tag_name + ' · Windows 10/11 & Android';
+          var assets = rel.assets || [];
+          assets.forEach(function (a) {
+            if (!a || !a.name) return;
+            var mb = (a.size / (1024 * 1024)).toFixed(1) + ' MB';
+            if (a.name.toLowerCase() === 'controlx-setup.exe') {
+              var el = document.getElementById('win-size');
+              if (el) el.textContent = mb;
+            } else if (a.name.toLowerCase() === 'controlx.apk') {
+              var el2 = document.getElementById('apk-size');
+              if (el2) el2.textContent = mb;
+            }
+          });
+        })
+        .catch(function () {});
+    })();
+  </script>
+</body>
+</html>

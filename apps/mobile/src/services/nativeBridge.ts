@@ -8,12 +8,17 @@ export interface DiscoveredLaptop {
 
 interface ControlXNativeBridge {
   setKeepScreenOn?: (enabled: boolean) => void;
+  setVolumeKeysEnabled?: (enabled: boolean) => void;
+  finishApp?: () => void;
+  downloadFile?: (url: string, filename: string, token: string) => boolean;
   discoverLaptops?: (timeoutMs: number) => string;
 }
 
 declare global {
   interface Window {
     ControlXNative?: ControlXNativeBridge;
+    __controlxHandleBack?: () => boolean;
+    __controlxCloseModal?: (() => boolean) | null;
   }
 }
 
@@ -26,6 +31,22 @@ export function setNativeKeepScreenOn(enabled: boolean): void {
     window.ControlXNative?.setKeepScreenOn?.(enabled);
   } catch {
     // ignore outside Android APK
+  }
+}
+
+export function setNativeVolumeKeysEnabled(enabled: boolean): void {
+  try {
+    window.ControlXNative?.setVolumeKeysEnabled?.(enabled);
+  } catch {
+    // ignore outside Android APK
+  }
+}
+
+export function nativeDownloadFile(url: string, filename: string, token: string): boolean {
+  try {
+    return Boolean(window.ControlXNative?.downloadFile?.(url, filename, token));
+  } catch {
+    return false;
   }
 }
 

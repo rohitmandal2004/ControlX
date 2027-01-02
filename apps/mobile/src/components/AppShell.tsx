@@ -30,16 +30,18 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   return (
     <div className="mx-auto flex h-[100dvh] max-w-lg flex-col overflow-hidden bg-black">
       {!hideChrome && (
-        <header className="ios-bar-top safe-pt z-20 flex shrink-0 items-center justify-between px-4 pb-2.5">
+        <header className="ios-bar-top safe-pt z-20 flex shrink-0 items-center justify-between gap-2 px-4 pb-3">
           <button
             type="button"
             onClick={() => setScreen('dashboard')}
-            className="ios-press flex items-center gap-2.5 text-left"
+            className="ios-press flex min-w-0 items-center gap-3 text-left"
           >
-            <ControlXLogo className="h-9 w-9 shrink-0" />
-            <div>
-              <div className="text-[15px] font-semibold tracking-[-0.02em] text-white leading-tight">ControlX</div>
-              <div className="max-w-[130px] truncate text-[11px] text-white/50">
+            <ControlXLogo className="h-11 w-11 shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]" />
+            <div className="min-w-0">
+              <div className="text-[17px] font-bold tracking-[-0.025em] text-white leading-tight">
+                ControlX
+              </div>
+              <div className="max-w-[140px] truncate text-[12px] font-medium text-white/50">
                 {session?.laptop_name || 'Not Linked'}
               </div>
             </div>
@@ -53,7 +55,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       )}
 
       {lastError && (
-        <div className="mx-4 mt-2.5 flex shrink-0 items-center justify-between gap-2 rounded-[14px] border border-[#FF453A]/30 bg-[#FF453A]/15 px-3.5 py-2.5 text-xs text-red-100">
+        <div className="mx-4 mt-2.5 flex shrink-0 items-center justify-between gap-2 rounded-[16px] border border-[#FF453A]/30 bg-[#FF453A]/14 px-3.5 py-2.5 text-[12px] text-red-100">
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0 text-[#FF453A]" />
             <span>{lastError}</span>
@@ -61,7 +63,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           <button
             type="button"
             onClick={clearError}
-            className="ios-press rounded-full p-1 text-red-200"
+            className="ios-press rounded-full p-1 text-red-200/80 hover:text-white"
             aria-label="Dismiss error"
           >
             <X className="h-4 w-4" />
@@ -78,15 +80,17 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               : 'overflow-y-auto px-4 py-4 pb-6'
         }`}
       >
-        {children}
+        <div key={screen} className={isTrackpad ? 'flex min-h-0 flex-1 flex-col' : 'ios-screen-enter h-full'}>
+          {children}
+        </div>
       </main>
 
       {!hideChrome && (
         <nav
           aria-label="Primary navigation"
-          className="ios-tab-bar safe-pb z-30 shrink-0 px-1.5 pt-1.5"
+          className="ios-tab-bar safe-pb z-30 shrink-0 px-2 pt-1.5"
         >
-          <div className="grid grid-cols-6">
+          <div className="grid grid-cols-6 gap-0.5">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = screen === item.id;
@@ -95,12 +99,19 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   key={item.id}
                   type="button"
                   onClick={() => setScreen(item.id)}
-                  className={`ios-press flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-medium ${
-                    active ? 'text-[#0A84FF]' : 'text-white/50'
+                  aria-current={active ? 'page' : undefined}
+                  className={`ios-press-strong flex min-h-[50px] flex-col items-center justify-center gap-1 rounded-[14px] py-1 text-[10px] font-semibold tracking-[-0.01em] transition-colors ${
+                    active ? 'text-[#0A84FF]' : 'text-white/48'
                   }`}
                 >
-                  <Icon className="h-[20px] w-[20px]" />
-                  <span>{item.label}</span>
+                  <span
+                    className={`flex h-7 w-11 items-center justify-center rounded-full transition-colors duration-150 ${
+                      active ? 'bg-[#0A84FF]/16' : 'bg-transparent'
+                    }`}
+                  >
+                    <Icon className={`h-[19px] w-[19px] ${active ? 'stroke-[2.2]' : 'stroke-[1.85]'}`} />
+                  </span>
+                  <span className="leading-none">{item.label}</span>
                 </button>
               );
             })}

@@ -23,16 +23,64 @@ const CONTROLS: Array<{
   label: string;
   desc: string;
   icon: React.ComponentType<{ className?: string }>;
-  tint: string;
+  badgeClass: string;
 }> = [
-  { id: 'touchpad', label: 'Trackpad', desc: 'Cursor, scroll & drag', icon: MousePointer2, tint: 'bg-[#0A84FF]/15 text-[#0A84FF]' },
-  { id: 'keyboard', label: 'Keyboard', desc: 'Live type & shortcuts', icon: Keyboard, tint: 'bg-white/10 text-white' },
-  { id: 'media', label: 'Media & Audio', desc: 'Now playing & volume', icon: Volume2, tint: 'bg-[#FF375F]/15 text-[#FF375F]' },
-  { id: 'share', label: 'Clipboard & Files', desc: 'Copy, paste & send', icon: Share2, tint: 'bg-[#30D158]/15 text-[#30D158]' },
-  { id: 'screen', label: 'Remote Screen', desc: 'Live WebRTC view', icon: Monitor, tint: 'bg-[#5E5CE6]/20 text-[#8E8CFF]' },
-  { id: 'system', label: 'System', desc: 'Apps, windows & power', icon: Cpu, tint: 'bg-[#FF9F0A]/15 text-[#FF9F0A]' },
-  { id: 'presentation', label: 'Presentation', desc: 'Slides, timer & laser', icon: Presentation, tint: 'bg-[#30D158]/15 text-[#30D158]' },
-  { id: 'settings', label: 'Settings', desc: 'Devices & security', icon: Shield, tint: 'bg-white/10 text-white/80' },
+  {
+    id: 'touchpad',
+    label: 'Trackpad',
+    desc: 'Cursor, scroll & gestures',
+    icon: MousePointer2,
+    badgeClass: 'bg-[#0A84FF] text-white',
+  },
+  {
+    id: 'keyboard',
+    label: 'Keyboard',
+    desc: 'Live type & shortcuts',
+    icon: Keyboard,
+    badgeClass: 'bg-[#48484A] text-white',
+  },
+  {
+    id: 'media',
+    label: 'Media & Audio',
+    desc: 'Now playing & volume',
+    icon: Volume2,
+    badgeClass: 'bg-[#FF375F] text-white',
+  },
+  {
+    id: 'share',
+    label: 'Clipboard & Files',
+    desc: 'Copy, paste & transfer',
+    icon: Share2,
+    badgeClass: 'bg-[#30D158] text-white',
+  },
+  {
+    id: 'screen',
+    label: 'Remote Screen',
+    desc: 'Live WebRTC mirror',
+    icon: Monitor,
+    badgeClass: 'bg-[#5E5CE6] text-white',
+  },
+  {
+    id: 'system',
+    label: 'System',
+    desc: 'Apps, windows & power',
+    icon: Cpu,
+    badgeClass: 'bg-[#FF9F0A] text-white',
+  },
+  {
+    id: 'presentation',
+    label: 'Presentation',
+    desc: 'Slides, timer & laser',
+    icon: Presentation,
+    badgeClass: 'bg-[#00C7BE] text-white',
+  },
+  {
+    id: 'settings',
+    label: 'Settings',
+    desc: 'Devices & security',
+    icon: Shield,
+    badgeClass: 'bg-[#636366] text-white',
+  },
 ];
 
 export const DashboardPage: React.FC = () => {
@@ -62,24 +110,33 @@ export const DashboardPage: React.FC = () => {
             ? 'Remote VPN'
             : 'Local Wi-Fi';
 
-  const batteryLabel =
+  const batteryPct =
     telemetry?.battery_percent !== null && telemetry?.battery_percent !== undefined
-      ? `${telemetry.battery_percent}%${telemetry.battery_plugged ? ' · AC' : ''}`
+      ? telemetry.battery_percent
+      : null;
+
+  const batteryLabel =
+    batteryPct !== null
+      ? `${batteryPct}%${telemetry?.battery_plugged ? ' · AC' : ''}`
       : isConnected
         ? 'AC Power'
         : '--';
 
   return (
     <div className="space-y-5">
-      {/* Connected Laptop Summary Card */}
-      <section className="ios-card p-4">
+      {/* Connected Laptop Hero Card — Apple Home Inspired */}
+      <section className="ios-card-elevated p-4.5">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-[#2C2C2E] text-[#0A84FF]">
-              <Laptop className="h-5 w-5" />
+          <div className="flex min-w-0 items-center gap-3.5">
+            <div
+              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] shadow-[inset_0_0.5px_0_rgba(255,255,255,0.18)] ${
+                isConnected ? 'bg-[#0A84FF]/18 text-[#0A84FF]' : 'bg-white/[0.08] text-white/60'
+              }`}
+            >
+              <Laptop className="h-[22px] w-[22px]" />
             </div>
             <div className="min-w-0">
-              <h1 className="ios-title-md truncate text-[17px] text-white">{laptopName}</h1>
+              <h1 className="ios-title-md truncate text-[18px] text-white">{laptopName}</h1>
               <p className="font-mono-num mt-0.5 text-[12px] text-white/50">
                 {connectionConfig ? `${connectionConfig.host}:${connectionConfig.port}` : 'Not paired'}
               </p>
@@ -90,7 +147,7 @@ export const DashboardPage: React.FC = () => {
             <button
               type="button"
               onClick={disconnect}
-              className="ios-press inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#FF453A]/15 px-3.5 text-[12px] font-semibold text-[#FF453A]"
+              className="ios-press inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full bg-[#FF453A]/16 px-3.5 text-[12.5px] font-semibold text-[#FF453A]"
             >
               <Power className="h-3.5 w-3.5" />
               <span>Disconnect</span>
@@ -99,7 +156,7 @@ export const DashboardPage: React.FC = () => {
             <button
               type="button"
               onClick={() => saveAndConnect(connectionConfig)}
-              className="ios-press inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#0A84FF] px-3.5 text-[12px] font-semibold text-white"
+              className="ios-btn-primary ios-press inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>Connect</span>
@@ -108,7 +165,7 @@ export const DashboardPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setScreen('pair')}
-              className="ios-press inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#0A84FF] px-3.5 text-[12px] font-semibold text-white"
+              className="ios-btn-primary ios-press inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold"
             >
               <Link2 className="h-3.5 w-3.5" />
               <span>Pair</span>
@@ -116,9 +173,10 @@ export const DashboardPage: React.FC = () => {
           )}
         </div>
 
+        {/* 3-Column Live Telemetry Strip */}
         <div className="mt-4 grid grid-cols-3 gap-2">
-          <div className="ios-subtle p-3">
-            <div className="flex items-center gap-1 text-[11px] text-white/50">
+          <div className="ios-subtle px-3 py-2.5">
+            <div className="flex items-center gap-1 text-[11px] font-medium text-white/50">
               {telemetry?.battery_plugged ? (
                 <BatteryCharging className="h-3.5 w-3.5 text-[#30D158]" />
               ) : (
@@ -129,13 +187,13 @@ export const DashboardPage: React.FC = () => {
             <div className="font-mono-num mt-1 text-[14px] font-semibold text-white">{batteryLabel}</div>
           </div>
 
-          <div className="ios-subtle p-3">
-            <div className="text-[11px] text-white/50">Network</div>
+          <div className="ios-subtle px-3 py-2.5">
+            <div className="text-[11px] font-medium text-white/50">Network</div>
             <div className="mt-1 truncate text-[14px] font-semibold text-white">{networkLabel}</div>
           </div>
 
-          <div className="ios-subtle p-3">
-            <div className="text-[11px] text-white/50">Ping</div>
+          <div className="ios-subtle px-3 py-2.5">
+            <div className="text-[11px] font-medium text-white/50">Latency</div>
             <div className="font-mono-num mt-1 text-[14px] font-semibold text-[#30D158]">
               {isConnected && latencyMs !== null ? `${latencyMs} ms` : '--'}
             </div>
@@ -144,9 +202,18 @@ export const DashboardPage: React.FC = () => {
 
         {isConnected && telemetry && (
           <div className="mt-3.5 flex items-center justify-between border-t border-white/[0.08] pt-3 text-[12px] text-white/55">
-            <span className="font-mono-num">
-              CPU {telemetry.cpu_percent}% · RAM {telemetry.memory_used_gb}/{telemetry.memory_total_gb} GB
-            </span>
+            <div className="font-mono-num flex items-center gap-2.5">
+              <span>
+                CPU <strong className="font-semibold text-white/85">{telemetry.cpu_percent}%</strong>
+              </span>
+              <span className="text-white/20">·</span>
+              <span>
+                RAM{' '}
+                <strong className="font-semibold text-white/85">
+                  {telemetry.memory_used_gb}/{telemetry.memory_total_gb} GB
+                </strong>
+              </span>
+            </div>
             <button type="button" onClick={refreshTelemetry} className="ios-press font-semibold text-[#0A84FF]">
               Refresh
             </button>
@@ -154,54 +221,44 @@ export const DashboardPage: React.FC = () => {
         )}
       </section>
 
-      {/* Controls Grid */}
+      {/* Apple Home-Style Controls Grid */}
       <section>
-        <div className="mb-2.5 flex items-center justify-between px-1">
+        <div className="mb-2.5 flex items-center justify-between px-1.5">
           <h2 className="ios-section-label">Controls</h2>
           <button
             type="button"
             onClick={() => setScreen('pair')}
-            className="ios-press inline-flex items-center gap-0.5 text-[12px] font-semibold text-[#0A84FF]"
+            className="ios-press inline-flex items-center gap-0.5 text-[12.5px] font-semibold text-[#0A84FF]"
           >
             <span>Switch Laptop</span>
             <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5">
-          {CONTROLS.map((ctrl, idx) => {
+        <div className="grid grid-cols-2 gap-3">
+          {CONTROLS.map((ctrl) => {
             const Icon = ctrl.icon;
-            const isFullWidth = idx === CONTROLS.length - 1 && CONTROLS.length % 2 === 1;
             return (
               <button
                 key={ctrl.id}
                 type="button"
                 onClick={() => setScreen(ctrl.id)}
-                className={`ios-card ios-press ios-hover flex text-left ${
-                  isFullWidth
-                    ? 'col-span-2 items-center justify-between px-4 py-3.5'
-                    : 'min-h-[106px] flex-col justify-between p-4'
-                }`}
+                className="ios-card ios-press ios-hover flex min-h-[112px] flex-col justify-between p-4 text-left"
               >
-                <div className={`flex items-center gap-3 ${isFullWidth ? '' : 'w-full justify-between'}`}>
-                  <div className={`flex h-9 w-9 items-center justify-center rounded-[10px] ${ctrl.tint}`}>
-                    <Icon className="h-5 w-5" />
+                <div className="flex w-full items-start justify-between">
+                  <div
+                    className={`flex h-10 w-10 items-center justify-center rounded-[12px] shadow-[inset_0_0.5px_0_rgba(255,255,255,0.28)] ${ctrl.badgeClass}`}
+                  >
+                    <Icon className="h-[20px] w-[20px]" />
                   </div>
-                  {isFullWidth && (
-                    <div>
-                      <div className="text-[15px] font-semibold text-white">{ctrl.label}</div>
-                      <div className="text-[12px] text-white/50">{ctrl.desc}</div>
-                    </div>
-                  )}
+                  <ChevronRight className="mt-0.5 h-4 w-4 text-white/22" />
                 </div>
-                {isFullWidth ? (
-                  <ChevronRight className="h-4 w-4 text-white/35" />
-                ) : (
-                  <div className="mt-3">
-                    <div className="text-[15px] font-semibold text-white">{ctrl.label}</div>
-                    <div className="mt-0.5 text-[11px] text-white/50">{ctrl.desc}</div>
+                <div className="mt-3">
+                  <div className="text-[15.5px] font-semibold tracking-[-0.018em] text-white">
+                    {ctrl.label}
                   </div>
-                )}
+                  <div className="mt-0.5 text-[12px] text-white/48">{ctrl.desc}</div>
+                </div>
               </button>
             );
           })}
