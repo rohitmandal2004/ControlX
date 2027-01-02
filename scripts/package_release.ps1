@@ -1,4 +1,4 @@
-# Package a dead-simple, beginner-friendly shareable ControlX bundle (Windows + Android APK)
+﻿# Package a dead-simple, beginner-friendly shareable ControlX bundle (Windows + Android APK)
 param(
     [string]$Version = "1.0.0"
 )
@@ -11,7 +11,7 @@ $IconFile = Join-Path $Root "apps\agent\controlx.ico"
 $ReleaseRoot = Join-Path $Root "release"
 $StagingDir = Join-Path $ReleaseRoot "ControlX-Share"
 $AppInternalDir = Join-Path $StagingDir "app"
-$ZipPath = Join-Path $ReleaseRoot "ControlX-Windows-x64-v$Version.zip"
+$ZipPath = Join-Path $ReleaseRoot "Click-It-Windows-x64-v$Version.zip"
 
 if (-not (Test-Path (Join-Path $DistApp "ControlXAgent.exe"))) {
     Write-Error "ControlXAgent.exe not found. Run .\scripts\build_windows.ps1 first."

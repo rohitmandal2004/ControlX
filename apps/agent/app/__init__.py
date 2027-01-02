@@ -1,2 +1,2 @@
-"""ControlX Agent package."""
-__version__ = "1.0.0"
+"""Click-It Host Agent package."""
+__version__ = "1.2.5"
