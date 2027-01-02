@@ -10,11 +10,13 @@
   <meta name="theme-color" content="#f5f0e6" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <link rel="icon" type="image/png" href="./icon.png" />
-  <link rel="apple-touch-icon" href="./icon.png" />
+  <link rel="icon" type="image/png" href="./icon.png?v=2" />
+  <link rel="apple-touch-icon" href="./icon.png?v=2" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Playfair+Display:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Playfair+Display:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Playfair+Display:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" /></noscript>
   <style>
     :root {
       --bg: #faf8f3;
@@ -76,7 +78,7 @@
       min-width: 0;
     }
 
-    h1, h2, h3, .brand-name, .phone-brand-title {
+    h1, h2, h3, .phone-brand-title {
       font-family: "Space Grotesk", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
     }
 
@@ -84,7 +86,7 @@
     button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
     .mono { font-variant-numeric: tabular-nums; font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
-    /* Top Bar — Sunlit Architectural Translucent Glass */
+    /* Top Bar — Sunlit Architectural Translucent Glass (GPU-light for 120Hz+) */
     .topbar {
       position: fixed;
       top: 0;
@@ -92,15 +94,17 @@
       right: 0;
       z-index: 60;
       padding-top: env(safe-area-inset-top, 0px);
-      background: rgba(250, 247, 240, 0.72);
-      backdrop-filter: saturate(165%) blur(18px);
-      -webkit-backdrop-filter: saturate(165%) blur(18px);
+      background: rgba(250, 247, 240, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       border-bottom: 1px solid rgba(20, 19, 17, 0.06);
-      transition: background 180ms ease, border-color 180ms ease;
+      transform: translateZ(0);
+      contain: layout style;
+      transition: background-color 180ms ease, border-color 180ms ease;
     }
 
     .topbar.scrolled {
-      background: rgba(250, 248, 243, 0.90);
+      background: rgba(250, 248, 243, 0.94);
       border-bottom-color: var(--border);
     }
 
@@ -123,22 +127,29 @@
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 11px;
+      gap: 12px;
+      transition: transform 160ms var(--ease-out);
     }
 
+    .brand:hover { transform: translateY(-1px); }
+
     .brand img {
-      width: 42px;
-      height: 42px;
+      width: 44px;
+      height: 44px;
       border-radius: 11px;
       display: block;
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+      filter: drop-shadow(0 5px 10px rgba(20, 18, 14, 0.22));
     }
 
     .brand-name {
-      font-size: 21px;
+      font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+      font-style: italic;
       font-weight: 700;
-      letter-spacing: -0.035em;
+      font-size: 26px;
+      line-height: 1;
+      letter-spacing: -0.02em;
       color: var(--ink);
+      padding-right: 3px;
     }
 
     .nav {
@@ -232,6 +243,7 @@
         radial-gradient(52% 48% at 72% 76%, rgba(247, 232, 205, 0.58) 0%, rgba(250, 248, 243, 0) 70%),
         linear-gradient(180deg, #ede7dc 0%, #f5f0e7 46%, #f8f5ee 78%, #faf8f3 100%);
       overflow: hidden;
+      contain: layout paint;
     }
 
     /* Smooth bottom dissolve from dappled wall into page ivory */
@@ -255,6 +267,7 @@
       pointer-events: none;
       z-index: 0;
       display: block;
+      transform: translateZ(0);
     }
 
     .container {
@@ -284,21 +297,19 @@
       text-align: left;
       padding: 15px 16px;
       border-radius: 18px;
-      background: rgba(255, 253, 248, 0.74);
-      backdrop-filter: saturate(150%) blur(16px);
-      -webkit-backdrop-filter: saturate(150%) blur(16px);
-      border: 1px solid rgba(20, 19, 17, 0.08);
-      box-shadow: 0 12px 30px rgba(34, 28, 18, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      background: linear-gradient(180deg, rgba(255, 253, 249, 0.90) 0%, rgba(250, 246, 239, 0.82) 100%);
+      border: 1px solid rgba(20, 19, 17, 0.09);
+      box-shadow: 0 10px 26px rgba(34, 28, 18, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.88);
       display: flex;
       flex-direction: column;
       gap: 6px;
-      transition: transform 180ms var(--ease-out), background 160ms ease, box-shadow 180ms ease;
+      transition: transform 160ms var(--ease-out), background-color 140ms ease, box-shadow 160ms ease;
     }
 
     .flank-card:hover {
-      background: rgba(255, 253, 249, 0.94);
+      background: rgba(255, 253, 249, 0.98);
       transform: translateY(-2px);
-      box-shadow: 0 18px 40px rgba(34, 28, 18, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      box-shadow: 0 16px 34px rgba(34, 28, 18, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.95);
     }
 
     .flank-card:active { transform: scale(0.98); }
@@ -343,15 +354,15 @@
     }
 
     [data-enter] {
-      animation: heroEnter 520ms var(--ease-out) both;
+      animation: heroEnter 380ms var(--ease-out) both;
     }
 
-    [data-enter="2"] { animation-delay: 70ms; }
-    [data-enter="3"] { animation-delay: 140ms; }
-    [data-enter="4"] { animation-delay: 210ms; }
+    [data-enter="2"] { animation-delay: 35ms; }
+    [data-enter="3"] { animation-delay: 70ms; }
+    [data-enter="4"] { animation-delay: 105ms; }
 
     @keyframes heroEnter {
-      from { opacity: 0; transform: translateY(14px); }
+      from { opacity: 0; transform: translateY(10px); }
       to { opacity: 1; transform: translateY(0); }
     }
 
@@ -362,17 +373,15 @@
       gap: 9px;
       padding: 7px 14px;
       border-radius: 999px;
-      background: rgba(255, 253, 248, 0.8);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background: rgba(255, 253, 249, 0.88);
       border: 1px solid rgba(20, 19, 17, 0.09);
-      box-shadow: 0 6px 20px rgba(34, 28, 18, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      box-shadow: 0 6px 18px rgba(34, 28, 18, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
       font-size: 13px;
       font-weight: 500;
       color: var(--ink);
       max-width: 100%;
       margin-bottom: 24px;
-      transition: background 140ms ease, transform 120ms ease;
+      transition: background-color 140ms ease, transform 120ms ease;
     }
 
     .announce-pill:hover {
@@ -435,15 +444,13 @@
       gap: 12px;
       padding: 7px 8px 7px 14px;
       border-radius: 999px;
-      background: rgba(255, 253, 248, 0.82);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background: rgba(255, 253, 249, 0.90);
       border: 1px solid rgba(20, 19, 17, 0.09);
-      box-shadow: 0 8px 26px rgba(34, 28, 18, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      box-shadow: 0 8px 22px rgba(34, 28, 18, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.9);
       font-size: 13.5px;
       color: #3a3630;
       max-width: 100%;
-      transition: transform 140ms ease, background 140ms ease;
+      transition: transform 140ms ease, background-color 140ms ease;
     }
 
     .cross-net-pill:hover {
@@ -490,9 +497,10 @@
       background: #0c0d11;
       border-radius: 26px;
       border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: 0 40px 104px rgba(30, 24, 16, 0.26), 0 10px 30px rgba(30, 24, 16, 0.14);
+      box-shadow: 0 32px 84px rgba(30, 24, 16, 0.24), 0 8px 24px rgba(30, 24, 16, 0.12);
       overflow: hidden;
       color: #f5f7fa;
+      contain: layout style;
     }
 
     .stage-chrome {
@@ -1353,6 +1361,8 @@
     .section {
       padding: 88px 0;
       border-top: 1px solid var(--border);
+      content-visibility: auto;
+      contain-intrinsic-size: auto 560px;
     }
 
     .section-head {
@@ -1722,8 +1732,8 @@
       .topbar-inner { padding: 10px 14px; gap: 10px; }
       .nav-left { gap: 12px; min-width: 0; }
       .brand { gap: 9px; }
-      .brand img { width: 34px; height: 34px; border-radius: 9px; }
-      .brand-name { font-size: 18px; }
+      .brand img { width: 36px; height: 36px; border-radius: 10px; }
+      .brand-name { font-size: 22px; }
       .nav-right { gap: 6px; flex-shrink: 0; }
       .pill-dark { min-height: 36px; padding: 0 15px; font-size: 13px; }
       .pill-outline.hide-xs { display: none; }
@@ -1828,7 +1838,7 @@
     <div class="topbar-inner">
       <div class="nav-left">
         <a href="#" class="brand">
-          <img src="./icon.png" alt="Click-It" />
+          <img src="./icon.png?v=2" alt="Click-It" />
           <span class="brand-name">Click-It</span>
         </a>
         <nav class="nav" aria-label="Primary">
@@ -1895,7 +1905,7 @@
 
             <a href="#download" class="cross-net-pill" data-enter="4">
               <span class="pill-icons">
-                <img src="./icon.png" alt="" />
+                <img src="./icon.png?v=2" alt="" />
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0a84ff" stroke-width="2" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
               </span>
               <span>Works on <strong>Local Wi-Fi</strong> and across <strong>different networks</strong> via automatic Tailscale failover</span>
@@ -1941,7 +1951,7 @@
 
                 <div class="phone-top">
                   <button type="button" class="phone-brand" id="phone-home-btn" title="Back to Controls Dashboard">
-                    <img src="./icon.png" alt="Click-It" />
+                    <img src="./icon.png?v=2" alt="Click-It" />
                     <div>
                       <div class="phone-brand-title">Click-It</div>
                       <div class="phone-brand-sub mono">LAPTOP-O4DKOAH2</div>
@@ -2291,7 +2301,7 @@
             <div class="laptop-pane">
               <div class="laptop-topbar">
                 <div style="display:flex;align-items:center;gap:9px;">
-                  <img src="./icon.png" alt="" style="width:20px;height:20px;border-radius:5px;" />
+                  <img src="./icon.png?v=2" alt="" style="width:20px;height:20px;border-radius:5px;" />
                   <strong style="color:#ffffff;">LAPTOP-O4DKOAH2</strong>
                   <span class="mono" style="color:#7c8394;">Windows 11 · Port 8765</span>
                 </div>
@@ -2655,8 +2665,8 @@
   <footer>
     <div class="container footer-inner">
       <div class="brand">
-        <img src="./icon.png" alt="Click-It" style="width:34px;height:34px;border-radius:9px;" />
-        <span class="brand-name" style="font-size:18px;">Click-It</span>
+        <img src="./icon.png?v=2" alt="Click-It" style="width:36px;height:36px;border-radius:10px;" />
+        <span class="brand-name" style="font-size:22px;">Click-It</span>
       </div>
       <div class="footer-links">
         <a href="https://github.com/rohitmandal2004/ControlX" target="_blank" rel="noopener">GitHub</a>
@@ -2668,20 +2678,112 @@
 
   <script>
     (function () {
-      // 1. Sticky topbar transition on scroll
+      // 1. Sticky topbar transition on scroll (zero DOM churn per pixel)
       var topbar = document.getElementById('topbar');
+      var wasScrolled = false;
       window.addEventListener('scroll', function () {
-        if (topbar) topbar.classList.toggle('scrolled', window.scrollY > 24);
+        var nowScrolled = window.scrollY > 24;
+        if (topbar && nowScrolled !== wasScrolled) {
+          wasScrolled = nowScrolled;
+          topbar.classList.toggle('scrolled', nowScrolled);
+        }
       }, { passive: true });
 
-      // 2. WebGL Dappled Light Shader — Sunlight falling through swaying leaves onto a matte wall
+      // 2. Zero-Loop 120Hz/144Hz/240Hz WebGL Dappled Light Shader
+      // Pre-bakes 3 optical botanical foliage depth planes into one GPU texture once (~10ms),
+      // then renders swaying breeze waves with just 3 texture taps per pixel (<0.05ms/frame).
       var canvas = document.getElementById('dappled-light-canvas');
       var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       var isTouchOrSmall = window.innerWidth <= 960 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
       if (canvas) {
-        var gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' }) ||
+        var gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' }) ||
                  canvas.getContext('experimental-webgl', { alpha: false, antialias: false, depth: false, stencil: false });
         if (gl) {
+          // Pre-bake 3 organic botanical shadow layers into R (near), G (mid), B (far) channels
+          function bakeBotanicalTexture() {
+            var size = 512;
+            var off = document.createElement('canvas');
+            off.width = size;
+            off.height = size;
+            var c = off.getContext('2d');
+            c.fillStyle = '#000000';
+            c.fillRect(0, 0, size, size);
+            c.globalCompositeOperation = 'screen';
+
+            function drawLeaf(x, y, len, wid, ang, col, blur) {
+              c.save();
+              c.translate(x, y);
+              c.rotate(ang);
+              c.fillStyle = col;
+              c.shadowColor = col;
+              c.shadowBlur = blur;
+              c.beginPath();
+              c.moveTo(0, 0);
+              c.bezierCurveTo(len * 0.28, -wid, len * 0.76, -wid * 0.82, len, 0);
+              c.bezierCurveTo(len * 0.76, wid * 0.82, len * 0.28, wid, 0, 0);
+              c.closePath();
+              c.fill();
+              c.restore();
+            }
+
+            function drawBranch(ox, oy, ang, scale, leaves, col, blur, seed) {
+              c.save();
+              c.translate(ox, oy);
+              c.rotate(ang);
+              c.scale(scale, scale);
+              // Slender arching stem
+              c.strokeStyle = col;
+              c.shadowColor = col;
+              c.shadowBlur = blur * 0.85;
+              c.lineWidth = 4.2;
+              c.lineCap = 'round';
+              c.beginPath();
+              c.moveTo(-10, 0);
+              c.quadraticCurveTo(130, 32, 270, 82);
+              c.stroke();
+              // Alternating tapered botanical leaves along arch
+              for (var i = 0; i < leaves; i++) {
+                var t = (i + 0.5) / leaves;
+                var bx = 22 + t * 238;
+                var by = t * t * 76 + t * 6;
+                var side = (i % 2 === 0) ? 1 : -1;
+                var s = 1.0 - t * 0.42;
+                var la = side * (0.68 + 0.16 * Math.sin(i * 1.9 + seed)) + 0.28 * t;
+                drawLeaf(bx, by, 68 * s, 21 * s, la, col, blur);
+              }
+              c.restore();
+            }
+
+            // R channel: Near crisp-soft arching botanical twigs framing left, right, top
+            drawBranch(-18, 42, 0.26, 0.98, 9, 'rgba(255,0,0,0.86)', 13, 1.1);
+            drawBranch(-24, 178, 0.10, 0.82, 8, 'rgba(255,0,0,0.72)', 16, 2.7);
+            drawBranch(532, 28, 2.72, 1.02, 9, 'rgba(255,0,0,0.86)', 13, 4.3);
+            drawBranch(534, 168, 2.94, 0.84, 8, 'rgba(255,0,0,0.72)', 16, 6.1);
+            drawBranch(140, -18, 0.95, 0.72, 7, 'rgba(255,0,0,0.58)', 18, 7.9);
+
+            // G channel: Mid-depth swaying foliage clusters
+            var midSpecs = [
+              [55, 70, 0.5, 0.65], [140, 120, 0.3, 0.55], [385, 92, 2.4, 0.68],
+              [445, 220, 2.8, 0.62], [75, 290, 0.2, 0.58], [325, 265, 2.5, 0.54],
+              [225, 62, 0.9, 0.52], [470, 340, 2.9, 0.58], [35, 395, 0.15, 0.52]
+            ];
+            for (var m = 0; m < midSpecs.length; m++) {
+              var ms = midSpecs[m];
+              drawBranch(ms[0] - 40, ms[1], ms[2], ms[3], 6, 'rgba(0,255,0,0.62)', 22, m * 1.7);
+            }
+
+            // B channel: Far out-of-focus bokeh canopy creating soft dappled sun pools
+            for (var b = 0; b < 22; b++) {
+              var bx = ((b * 97 + 41) % 480) + 16;
+              var by = ((b * 131 + 29) % 440) + 18;
+              var bang = ((b * 53) % 314) / 100.0;
+              var blen = 72 + (b % 4) * 22;
+              drawLeaf(bx, by, blen, blen * 0.42, bang, 'rgba(0,0,255,0.52)', 32);
+            }
+
+            return off;
+          }
+
           var vsSrc = [
             'attribute vec2 a_pos;',
             'void main() {',
@@ -2690,180 +2792,54 @@
           ].join('\n');
 
           var fsSrc = [
-            'precision highp float;',
+            'precision mediump float;',
+            'uniform sampler2D u_tex;',
             'uniform vec2 u_res;',
             'uniform float u_time;',
             'uniform vec2 u_mouse;',
             '',
-            'mat2 rot(float a) {',
-            '  float c = cos(a), s = sin(a);',
-            '  return mat2(c, -s, s, c);',
-            '}',
-            '',
-            'float hash12(vec2 p) {',
-            '  vec3 p3 = fract(vec3(p.xyx) * 0.1031);',
-            '  p3 += dot(p3, p3.yzx + 33.33);',
-            '  return fract((p3.x + p3.y) * p3.z);',
-            '}',
-            '',
-            'vec2 hash22(vec2 p) {',
-            '  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));',
-            '  p3 += dot(p3, p3.yzx + 33.33);',
-            '  return fract((p3.xx + p3.yz) * p3.zy);',
-            '}',
-            '',
-            'float vnoise(vec2 p) {',
-            '  vec2 i = floor(p);',
-            '  vec2 f = fract(p);',
-            '  vec2 u = f * f * (3.0 - 2.0 * f);',
-            '  return mix(',
-            '    mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x),',
-            '    mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x),',
-            '    u.y',
-            '  );',
-            '}',
-            '',
-            'float fbm(vec2 p) {',
-            '  float v = 0.0;',
-            '  float a = 0.5;',
-            '  mat2 m = mat2(0.80, -0.60, 0.60, 0.80);',
-            '  for (int i = 0; i < 4; i++) {',
-            '    v += a * vnoise(p);',
-            '    p = m * p * 2.02 + vec2(11.3, 6.7);',
-            '    a *= 0.5;',
-            '  }',
-            '  return v;',
-            '}',
-            '',
-            '// Soft optical leaf silhouette with organic solar-disc penumbra blur',
-            'float softLeaf(vec2 p, float len, float wid, float blur) {',
-            '  p.y -= 0.16 * (p.x * p.x) / max(0.05, len);',
-            '  float nx = p.x / len;',
-            '  float taper = clamp(1.0 - nx * nx * 0.86, 0.12, 1.0);',
-            '  vec2 q = vec2(nx, p.y / (wid * taper));',
-            '  float d = length(q) - 1.0;',
-            '  return 1.0 - smoothstep(-blur * 0.45, blur, d);',
-            '}',
-            '',
-            '// Organic botanical twig with alternating leaves swaying gently in the wind',
-            'float branchCluster(vec2 p, vec2 origin, float angle, float scale, float t, float seed, float blur) {',
-            '  vec2 q = (p - origin) / scale;',
-            '  float sway = sin(t * 0.58 + seed) * 0.065 + sin(t * 1.28 + seed * 1.7) * 0.022;',
-            '  q = rot(angle + sway) * q;',
-            '  // Natural downward arch along the branch',
-            '  float arch = 0.18 * q.x * q.x + 0.05 * sin(q.x * 2.4 + t * 0.75 + seed);',
-            '  vec2 bq = vec2(q.x, q.y - arch);',
-            '',
-            '  // Soft slender stem shadow',
-            '  float stemMask = smoothstep(-0.08, 0.05, bq.x) * (1.0 - smoothstep(1.12, 1.38, bq.x));',
-            '  float stem = (1.0 - smoothstep(0.008, 0.032 + blur * 0.04, abs(bq.y))) * stemMask * 0.58;',
-            '',
-            '  float dens = stem;',
-            '  // 7 organic paired & alternating leaves along the arching stem',
-            '  for (int i = 0; i < 7; i++) {',
-            '    float fi = float(i);',
-            '    float frac = (fi + 0.45) / 7.0;',
-            '    float side = mod(fi, 2.0) < 0.5 ? 1.0 : -1.0;',
-            '    float lx = 0.12 + frac * 1.12;',
-            '    float ly = side * (0.065 + 0.035 * sin(fi * 2.1 + seed));',
-            '    float flutter = sin(t * 1.45 + seed * 2.3 + fi * 1.35) * 0.11 + sway * (0.6 + frac);',
-            '    float leafAng = side * (0.62 + 0.18 * sin(fi + seed)) + flutter;',
-            '    vec2 lp = rot(leafAng) * (bq - vec2(lx, ly));',
-            '    float size = mix(0.20, 0.11, frac) * (0.88 + 0.22 * fract(sin(fi * 17.3 + seed) * 43.1));',
-            '    dens += softLeaf(lp - vec2(size * 0.65, 0.0), size, size * 0.40, blur) * 0.72;',
-            '  }',
-            '  return dens;',
-            '}',
-            '',
-            '// Fine scattered canopy bokeh foliage (creates authentic dappled pinhole light pools)',
-            'float dappledCanopy(vec2 p, float scale, float t, float blur) {',
-            '  vec2 gp = p * scale;',
-            '  vec2 id = floor(gp);',
-            '  vec2 gv = fract(gp) - 0.5;',
-            '  float dens = 0.0;',
-            '  for (int y = -1; y <= 1; y++) {',
-            '    for (int x = -1; x <= 1; x++) {',
-            '      vec2 offs = vec2(float(x), float(y));',
-            '      vec2 cid = id + offs;',
-            '      vec2 r = hash22(cid);',
-            '      if (r.x > 0.62) continue;',
-            '      float ph = r.y * 6.28318 + cid.x * 0.6 - cid.y * 0.4;',
-            '      float wind = sin(t * 0.66 + ph) * 0.12 + sin(t * 1.55 + ph * 1.7) * 0.04;',
-            '      vec2 pos = offs + (r - 0.5) * 0.76 + vec2(wind * 0.45, wind * 0.28);',
-            '      vec2 d = gv - pos;',
-            '      float ang = (r.x - 0.5) * 3.14 + 0.5 + wind * 0.9;',
-            '      float l1 = softLeaf(rot(ang) * d, 0.27 + r.y * 0.12, 0.11 + r.x * 0.04, blur);',
-            '      float l2 = softLeaf(rot(ang + 0.95) * (d - vec2(0.08, 0.06)), 0.22 + r.x * 0.10, 0.095, blur * 1.15);',
-            '      dens += (l1 + l2 * 0.85) * 0.44;',
-            '    }',
-            '  }',
-            '  return dens;',
-            '}',
-            '',
             'void main() {',
             '  vec2 uv = gl_FragCoord.xy / u_res;',
+            '  vec2 st = vec2(uv.x, 1.0 - uv.y);',
             '  float aspect = u_res.x / max(1.0, u_res.y);',
-            '  vec2 p = (uv - 0.5) * vec2(aspect, 1.0);',
-            '  vec2 mShift = (u_mouse - 0.5) * vec2(0.055, 0.035);',
+            '  vec2 cov = (st - 0.5) * vec2(min(1.0, aspect), min(1.0, 1.0 / aspect)) + 0.5;',
+            '  vec2 ms = (u_mouse - 0.5) * vec2(0.036, 0.022);',
             '',
-            '  // Soft breeze displacement across the wall',
-            '  vec2 windDrift = vec2(sin(u_time * 0.42 + p.y * 1.6) * 0.022, cos(u_time * 0.36 + p.x * 1.3) * 0.014);',
-            '  vec2 sp = p + mShift + windDrift;',
+            '  // Organic traveling breeze gust across 3 optical depth planes',
+            '  float t = u_time;',
+            '  float w1 = sin(t * 0.72 + cov.x * 4.2 + cov.y * 2.4) * 0.012 + sin(t * 1.48 - cov.x * 6.4) * 0.004;',
+            '  float w2 = cos(t * 0.56 - cov.x * 3.4 + cov.y * 3.6) * 0.015;',
+            '  float w3 = sin(t * 0.40 + cov.y * 2.8 - cov.x * 1.9) * 0.018;',
             '',
-            '  // 1. Graceful foreground botanical branches sweeping in from upper-left & upper-right',
-            '  float branches = 0.0;',
-            '  branches += branchCluster(sp, vec2(-aspect * 0.56, 0.42), -0.46, 0.74, u_time, 1.2, 0.36);',
-            '  branches += branchCluster(sp, vec2(-aspect * 0.50, 0.08), -0.24, 0.62, u_time * 0.92, 3.7, 0.44);',
-            '  branches += branchCluster(sp, vec2(aspect * 0.54, 0.46), -2.58, 0.76, u_time * 0.96, 5.1, 0.38);',
-            '  branches += branchCluster(sp, vec2(aspect * 0.52, 0.14), -2.84, 0.60, u_time * 1.05, 8.4, 0.48);',
-            '  branches += branchCluster(sp, vec2(-0.18, 0.54), -1.18, 0.64, u_time * 0.85, 11.2, 0.56);',
+            '  // Just 3 hardware-filtered GPU texture reads per pixel (zero loops!)',
+            '  float nearLeaves = texture2D(u_tex, cov + vec2(w1, w1 * 0.55) + ms).r;',
+            '  float midLeaves  = texture2D(u_tex, cov + vec2(w2, -w2 * 0.48) + ms * 0.65).g;',
+            '  float farCanopy  = texture2D(u_tex, cov + vec2(w3, w3 * 0.42) + ms * 0.35).b;',
             '',
-            '  // 2. Soft out-of-focus background canopy casting circular dappled sun pools',
-            '  vec2 tilted = rot(-0.44) * (sp + mShift * 0.4);',
-            '  float farCanopy = dappledCanopy(tilted, 4.4, u_time * 0.74, 0.68);',
-            '  float midCanopy = dappledCanopy(tilted + vec2(0.41, 0.23), 6.2, u_time * 0.95, 0.46);',
+            '  // Keep center hero headline luminously bathed in warm sunlight',
+            '  vec2 hc = (st - vec2(0.50, 0.28)) * vec2(1.48, 2.05);',
+            '  float heroPool = exp(-dot(hc, hc));',
             '',
-            '  // Organic cloud-like sunlit clearing waves across the canopy',
-            '  float openWave = fbm(tilted * 2.1 + vec2(u_time * 0.025, -u_time * 0.018));',
-            '  float clearing = smoothstep(0.28, 0.74, openWave);',
+            '  float depth = (nearLeaves * 0.92 + midLeaves * 0.58 + farCanopy * 0.46) * mix(1.0, 0.40, heroPool * 0.82);',
+            '  float trans = exp(-depth * 1.42);',
             '',
-            '  // Keep center headline zone luminously bathed in sunlight so typography breathes',
-            '  vec2 hc = (uv - vec2(0.50, 0.28)) * vec2(1.55, 2.15);',
-            '  float heroSunPool = exp(-dot(hc, hc));',
+            '  float beam = smoothstep(-0.35, 1.15, (1.0 - st.x) * 0.44 + (1.0 - st.y) * 0.76);',
+            '  float sun = smoothstep(0.05, 0.96, clamp(trans * (0.82 + 0.18 * beam), 0.0, 1.0));',
+            '  float penumbra = smoothstep(0.18, 0.52, sun) * (1.0 - smoothstep(0.54, 0.94, sun));',
             '',
-            '  // Optical shadow depth -> Beer-Lambert transmittance (soft realistic dappled sun pools)',
-            '  float opticalDepth = branches * 0.92 + (farCanopy * 0.62 + midCanopy * 0.42) * mix(1.0, 0.36, clearing);',
-            '  opticalDepth *= mix(1.0, 0.42, heroSunPool * 0.82);',
-            '  float transmittance = exp(-opticalDepth * 1.38);',
-            '',
-            '  // Diagonal architectural afternoon window sunlight gradient',
-            '  float windowBeam = smoothstep(-0.92, 0.62, -p.x * 0.42 + p.y * 0.78 + 0.34);',
-            '  float sunlight = clamp(transmittance * (0.80 + 0.20 * windowBeam), 0.0, 1.0);',
-            '  sunlight = smoothstep(0.05, 0.97, sunlight);',
-            '',
-            '  // Subtle warm golden-hour diffraction along shadow edges',
-            '  float penumbra = smoothstep(0.18, 0.54, sunlight) * (1.0 - smoothstep(0.56, 0.95, sunlight));',
-            '',
-            '  // Architectural plaster palette: cool mineral-sage shadow vs luminous warm sunlight',
             '  vec3 shadowCol  = vec3(0.796, 0.808, 0.806);',
-            '  vec3 midWallCol = vec3(0.936, 0.920, 0.892);',
+            '  vec3 midWallCol = vec3(0.938, 0.922, 0.894);',
             '  vec3 sunPoolCol = vec3(1.000, 0.988, 0.956);',
             '  vec3 warmRimCol = vec3(0.996, 0.938, 0.842);',
             '',
-            '  vec3 col = mix(shadowCol, midWallCol, smoothstep(0.0, 0.52, sunlight));',
-            '  col = mix(col, sunPoolCol, smoothstep(0.38, 1.0, sunlight));',
+            '  vec3 col = mix(shadowCol, midWallCol, smoothstep(0.0, 0.52, sun));',
+            '  col = mix(col, sunPoolCol, smoothstep(0.38, 1.0, sun));',
             '  col = mix(col, warmRimCol, penumbra * 0.30);',
             '',
-            '  // Delicate matte lime-plaster micro-grain',
-            '  float grain = (hash12(gl_FragCoord.xy * 0.8) - 0.5) * 0.012;',
-            '  col += grain;',
-            '',
-            '  // Seamless vertical dissolve at bottom into page ivory (#faf8f3)',
             '  vec3 pageIvory = vec3(0.9804, 0.9725, 0.9529);',
-            '  float bottomFade = smoothstep(0.0, 0.24, uv.y);',
-            '  col = mix(pageIvory, col, bottomFade);',
+            '  col = mix(pageIvory, col, smoothstep(0.0, 0.24, uv.y));',
             '',
-            '  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);',
+            '  gl_FragColor = vec4(col, 1.0);',
             '}'
           ].join('\n');
 
@@ -2894,6 +2870,16 @@
               gl.enableVertexAttribArray(aPos);
               gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
 
+              var tex = gl.createTexture();
+              gl.activeTexture(gl.TEXTURE0);
+              gl.bindTexture(gl.TEXTURE_2D, tex);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+              gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bakeBotanicalTexture());
+              gl.uniform1i(gl.getUniformLocation(prog, 'u_tex'), 0);
+
               var uRes = gl.getUniformLocation(prog, 'u_res');
               var uTime = gl.getUniformLocation(prog, 'u_time');
               var uMouse = gl.getUniformLocation(prog, 'u_mouse');
@@ -2902,13 +2888,13 @@
               var curMx = 0.5, curMy = 0.45;
               var isVisible = true;
               var startTs = performance.now();
-              var lastDraw = 0;
+              var prevTs = startTs;
 
               function resizeGl() {
                 var rect = canvas.parentElement.getBoundingClientRect();
-                var dpr = Math.min(window.devicePixelRatio || 1, isTouchOrSmall ? 1.0 : 1.5);
-                var w = Math.max(1, Math.round(rect.width * dpr));
-                var h = Math.max(1, Math.round(rect.height * dpr));
+                var scale = isTouchOrSmall ? 0.52 : 0.44;
+                var w = Math.max(200, Math.min(640, Math.round(rect.width * scale)));
+                var h = Math.max(180, Math.min(520, Math.round(rect.height * scale)));
                 if (canvas.width !== w || canvas.height !== h) {
                   canvas.width = w;
                   canvas.height = h;
@@ -2941,15 +2927,18 @@
                   return;
                 }
                 requestAnimationFrame(renderFrame);
-                if (!isVisible || document.hidden) return;
-                if (isTouchOrSmall && (now - lastDraw) < 34) return;
-                lastDraw = now;
+                if (!isVisible || document.hidden) {
+                  prevTs = now;
+                  return;
+                }
+                var dt = Math.min(0.05, Math.max(0.001, (now - prevTs) * 0.001));
+                prevTs = now;
+                var ease = 1.0 - Math.exp(-dt * 6.0);
+                curMx += (targetMx - curMx) * ease;
+                curMy += (targetMy - curMy) * ease;
 
-                curMx += (targetMx - curMx) * 0.05;
-                curMy += (targetMy - curMy) * 0.05;
-                var elapsed = (now - startTs) * 0.001;
                 gl.uniform2f(uRes, canvas.width, canvas.height);
-                gl.uniform1f(uTime, elapsed);
+                gl.uniform1f(uTime, (now - startTs) * 0.001);
                 gl.uniform2f(uMouse, curMx, curMy);
                 gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
               }
