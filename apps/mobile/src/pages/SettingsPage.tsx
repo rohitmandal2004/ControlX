@@ -245,11 +245,14 @@ export const SettingsPage: React.FC = () => {
           </div>
 
           <div className="flex items-center justify-between px-4 py-3.5 text-[14.5px]">
-            <span className="text-white">Natural Scrolling</span>
+            <div>
+              <div className="text-white">Natural (Reverse) Scroll</div>
+              <div className="text-[12px] text-white/45">2-finger swipe up scrolls page down</div>
+            </div>
             <IOSSwitch
               checked={touchpadPrefs.naturalScroll}
               onChange={(v) => updateTouchpadPrefs({ naturalScroll: v })}
-              ariaLabel="Natural Scrolling"
+              ariaLabel="Natural (Reverse) Scroll"
             />
           </div>
 

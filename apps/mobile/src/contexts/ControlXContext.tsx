@@ -48,13 +48,13 @@ export interface SavedLaptopProfile {
 
 const STORAGE_CONN_KEY = 'controlx.connection.v1';
 const STORAGE_LAPTOPS_KEY = 'controlx.saved_laptops.v1';
-const STORAGE_PREFS_KEY = 'controlx.touchpad_prefs.v1';
+const STORAGE_PREFS_KEY = 'controlx.touchpad_prefs.v2';
 
 const DEFAULT_PREFS: TouchpadPreferences = {
   sensitivity: 1.5,
   acceleration: true,
   haptics: true,
-  naturalScroll: true,
+  naturalScroll: false,
   keepAwake: true,
 };
 
@@ -180,8 +180,16 @@ function persistSavedLaptop(
 function loadPrefs(): TouchpadPreferences {
   try {
     const raw = localStorage.getItem(STORAGE_PREFS_KEY);
-    if (!raw) return DEFAULT_PREFS;
-    return { ...DEFAULT_PREFS, ...JSON.parse(raw) };
+    if (raw) return { ...DEFAULT_PREFS, ...JSON.parse(raw) };
+    // Migrate v1 user prefs while resetting naturalScroll to corrected standard direction
+    const legacy = localStorage.getItem('controlx.touchpad_prefs.v1');
+    if (legacy) {
+      const parsed = JSON.parse(legacy);
+      const migrated: TouchpadPreferences = { ...DEFAULT_PREFS, ...parsed, naturalScroll: false };
+      localStorage.setItem(STORAGE_PREFS_KEY, JSON.stringify(migrated));
+      return migrated;
+    }
+    return DEFAULT_PREFS;
   } catch {
     return DEFAULT_PREFS;
   }

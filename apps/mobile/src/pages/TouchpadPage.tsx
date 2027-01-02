@@ -203,11 +203,14 @@ export const TouchpadPage: React.FC = () => {
         setHintIfChanged(distDelta > 0 ? 'Pinch zoom in' : 'Pinch zoom out');
       } else if (moveMag > 1.5) {
         st.moved = true;
-        const dir = touchpadPrefs.naturalScroll ? 1 : -1;
-        st.accumScrollX += dx * 0.6 * dir;
-        st.accumScrollY += dy * 0.8 * dir;
+        // Standard scroll (naturalScroll=false): drag down (dy>0) -> Win32 negative wheel -> scrolls page DOWN.
+        // Natural/reverse scroll (naturalScroll=true): drag up (dy<0) -> Win32 negative wheel -> scrolls page DOWN.
+        const vDir = touchpadPrefs.naturalScroll ? 1 : -1;
+        const hDir = touchpadPrefs.naturalScroll ? -1 : 1;
+        st.accumScrollX += dx * 0.6 * hDir;
+        st.accumScrollY += dy * 0.8 * vDir;
         scheduleFlush();
-        setHintIfChanged('Two-finger scrolling');
+        setHintIfChanged(dy * vDir < 0 ? 'Scrolling down' : 'Scrolling up');
       }
     } else if (e.touches.length === 3 && !st.threeTriggered) {
       const midX = (e.touches[0].clientX + e.touches[1].clientX + e.touches[2].clientX) / 3;
@@ -290,8 +293,8 @@ export const TouchpadPage: React.FC = () => {
     }
 
     if (Math.abs(dy) >= 0.8) {
-      const dir = touchpadPrefs.naturalScroll ? 1 : -1;
-      touchState.current.accumScrollY += dy * 1.15 * dir;
+      // Dedicated scrollbar strip always moves with the thumb: drag down (dy>0) -> negative Win32 wheel -> scrolls DOWN
+      touchState.current.accumScrollY -= dy * 1.15;
       scheduleFlush();
       setHintIfChanged(dy > 0 ? 'Scrolling down' : 'Scrolling up');
     }
@@ -382,11 +385,14 @@ export const TouchpadPage: React.FC = () => {
               />
             </div>
             <div className="flex items-center justify-between py-2.5">
-              <span className="text-white/90">Natural Scrolling</span>
+              <div>
+                <div className="text-white/90">Natural (Reverse) Scroll</div>
+                <div className="text-[11px] text-white/45">2-finger swipe up scrolls page down</div>
+              </div>
               <IOSSwitch
                 checked={touchpadPrefs.naturalScroll}
                 onChange={(v) => updateTouchpadPrefs({ naturalScroll: v })}
-                ariaLabel="Natural Scrolling"
+                ariaLabel="Natural (Reverse) Scroll"
               />
             </div>
             <div className="flex items-center justify-between pt-2.5">
