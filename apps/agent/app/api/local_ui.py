@@ -135,7 +135,7 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="icon" type="image/svg+xml" href="/icon-192.svg" />
+  <link rel="icon" type="image/png" href="/icon-192.png" />
   <title>ControlX — Connect Your Phone</title>
   <style>
     :root {
@@ -172,7 +172,7 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
       width: 56px; height: 56px; display: block; flex-shrink: 0;
       filter: drop-shadow(0 6px 16px rgba(0,0,0,0.55));
     }
-    .logo svg { width: 100%; height: 100%; display: block; }
+    .logo img { width: 100%; height: 100%; display: block; border-radius: 14px; }
     h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.03em; }
     .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
     .pill {
@@ -297,61 +297,7 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
     <header>
       <div class="brand">
         <div class="logo">
-          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <defs>
-              <linearGradient id="cx-bg" x1="32" y1="2" x2="32" y2="62" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#26262A"/>
-                <stop offset="50%" stop-color="#161619"/>
-                <stop offset="100%" stop-color="#0C0C0E"/>
-              </linearGradient>
-              <linearGradient id="cx-rim" x1="32" y1="2" x2="32" y2="62" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.26"/>
-                <stop offset="30%" stop-color="#FFFFFF" stop-opacity="0.08"/>
-                <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.03"/>
-              </linearGradient>
-              <linearGradient id="cx-frame" x1="32" y1="11" x2="32" y2="41" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#E5E5EA"/>
-                <stop offset="50%" stop-color="#B8B8BE"/>
-                <stop offset="100%" stop-color="#7C7C82"/>
-              </linearGradient>
-              <linearGradient id="cx-screen" x1="12" y1="12" x2="52" y2="40" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#42AEFF"/>
-                <stop offset="48%" stop-color="#0A84FF"/>
-                <stop offset="100%" stop-color="#0052CC"/>
-              </linearGradient>
-              <linearGradient id="cx-gloss" x1="11" y1="12" x2="35" y2="35" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
-                <stop offset="52%" stop-color="#FFFFFF" stop-opacity="0.05"/>
-                <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
-              </linearGradient>
-              <linearGradient id="cx-stand" x1="32" y1="41" x2="32" y2="49" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#98989D"/>
-                <stop offset="100%" stop-color="#5A5A5F"/>
-              </linearGradient>
-              <linearGradient id="cx-cursor" x1="36" y1="26" x2="48" y2="51" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#FFFFFF"/>
-                <stop offset="100%" stop-color="#E5E5EA"/>
-              </linearGradient>
-              <clipPath id="cx-sclip">
-                <rect x="11.2" y="13.2" width="41.6" height="25.6" rx="3.8"/>
-              </clipPath>
-            </defs>
-            <rect x="2" y="2" width="60" height="60" rx="14.5" fill="url(#cx-bg)"/>
-            <rect x="2.6" y="2.6" width="58.8" height="58.8" rx="13.9" stroke="url(#cx-rim)" stroke-width="1.15"/>
-            <path d="M29.4 40.5H34.6L35.4 46.8H28.6L29.4 40.5Z" fill="url(#cx-stand)"/>
-            <rect x="23" y="46.4" width="18" height="2.2" rx="1.1" fill="#A1A1A6"/>
-            <rect x="9.5" y="11.5" width="45" height="29" rx="5.4" fill="url(#cx-frame)"/>
-            <rect x="10.6" y="12.6" width="42.8" height="26.8" rx="4.4" fill="#0B1320"/>
-            <g clip-path="url(#cx-sclip)">
-              <rect x="11.2" y="13.2" width="41.6" height="25.6" rx="3.8" fill="url(#cx-screen)"/>
-              <path d="M11.2 13.2H37.5L22.5 38.8H11.2V13.2Z" fill="url(#cx-gloss)"/>
-              <circle cx="36" cy="27" r="2.1" fill="#FFFFFF" fill-opacity="0.9"/>
-              <circle cx="36" cy="27" r="5.8" stroke="#FFFFFF" stroke-opacity="0.62" stroke-width="1.35"/>
-              <circle cx="36" cy="27" r="10.5" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="1.2"/>
-              <circle cx="36" cy="27" r="15.5" stroke="#FFFFFF" stroke-opacity="0.11" stroke-width="1"/>
-            </g>
-            <path d="M36.3 27.6C36.3 26.85 37.18 26.44 37.76 26.92L50.4 37.4C51.02 37.92 50.73 38.94 49.93 39.04L44.2 39.78L47.25 46.05C47.54 46.64 47.3 47.36 46.7 47.65L44.65 48.65C44.06 48.94 43.34 48.7 43.05 48.1L40.02 41.9L37.3 44.62C36.76 45.16 35.84 44.78 35.84 44.02L36.3 27.6Z" fill="url(#cx-cursor)" stroke="#0A1220" stroke-opacity="0.72" stroke-width="0.85" stroke-linejoin="round"/>
-          </svg>
+          <img src="/icon-192.png" alt="ControlX logo" />
         </div>
         <div>
           <h1>ControlX</h1>
