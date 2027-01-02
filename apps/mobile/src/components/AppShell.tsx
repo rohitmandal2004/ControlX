@@ -36,9 +36,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             onClick={() => setScreen('dashboard')}
             className="ios-press flex min-w-0 items-center gap-3 text-left"
           >
-            <ControlXLogo className="h-11 w-11 shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]" />
+            <ControlXLogo className="h-12 w-12 shrink-0 drop-shadow-[0_3px_10px_rgba(0,0,0,0.5)]" />
             <div className="min-w-0">
-              <div className="text-[17px] font-bold tracking-[-0.025em] text-white leading-tight">
+              <div className="font-display text-[20px] font-bold tracking-[-0.03em] text-white leading-tight">
                 Click-It
               </div>
               <div className="max-w-[140px] truncate text-[12px] font-medium text-white/50">

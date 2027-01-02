@@ -207,6 +207,8 @@ async def pair_confirm(body: PairConfirmRequest, request: Request) -> dict[str, 
         raise HTTPException(status_code=status_code, detail=code)
 
     device: StoredDevice = result  # type: ignore[assignment]
+    net = detect_network_interfaces()
+    public_host = os.getenv("CONTROLX_PUBLIC_HOST", "").strip() or None
     return {
         "token": token,
         "token_id": device.token_id,
@@ -215,6 +217,13 @@ async def pair_confirm(body: PairConfirmRequest, request: Request) -> dict[str, 
         "permissions": device.permissions.model_dump(),
         "laptop_name": socket.gethostname(),
         "network_mode": classify_ip(client_ip),
+        "endpoints": {
+            "lan_ip": net.get("primary_lan_ip"),
+            "tailscale_ip": net.get("primary_tailscale_ip"),
+            "wireguard_ip": net.get("primary_wireguard_ip"),
+            "lan_ips": net.get("lan_ips", []),
+            "public_host": public_host,
+        },
     }
 
 

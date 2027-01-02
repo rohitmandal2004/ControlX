@@ -25,6 +25,8 @@ export const SettingsPage: React.FC = () => {
     connectionConfig,
     touchpadPrefs,
     updateTouchpadPrefs,
+    addBackupHost,
+    removeBackupHost,
     forgetDevice,
     setScreen,
   } = useControlX();
@@ -33,6 +35,7 @@ export const SettingsPage: React.FC = () => {
   const [devices, setDevices] = useState<PairedDevice[]>([]);
   const [history, setHistory] = useState<ConnectionHistoryEntry[]>([]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [backupHostInput, setBackupHostInput] = useState('');
 
   const refreshAll = useCallback(async () => {
     if (!connectionConfig) return;
@@ -138,6 +141,64 @@ export const SettingsPage: React.FC = () => {
             </p>
           )}
         </div>
+
+        {/* Cross-Network Auto-Failover Routes */}
+        {connectionConfig && (
+          <div className="ios-card mt-3 space-y-3 p-4">
+            <div>
+              <div className="text-[13.5px] font-semibold text-white">Cross-Network Auto-Switch</div>
+              <p className="mt-0.5 text-[12px] leading-snug text-white/50">
+                When your phone switches between Wi-Fi and 4G/5G (or another Wi-Fi), Click-It automatically tries all saved routes below. Add your laptop&apos;s Tailscale IP for automatic control across different networks.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between rounded-[11px] bg-[#2C2C2E] px-3 py-2 text-[12.5px]">
+                <span className="font-mono-num text-white">{connectionConfig.host}</span>
+                <span className="rounded-full bg-[#30D158]/16 px-2 py-0.5 text-[10.5px] font-semibold text-[#30D158]">
+                  Active
+                </span>
+              </div>
+              {(connectionConfig.alternateHosts || []).map((alt) => (
+                <div
+                  key={alt}
+                  className="flex items-center justify-between rounded-[11px] bg-[#262629] px-3 py-2 text-[12.5px]"
+                >
+                  <span className="font-mono-num text-white/85">{alt}</span>
+                  <button
+                    type="button"
+                    onClick={() => removeBackupHost(alt)}
+                    className="ios-press text-[11.5px] font-semibold text-[#FF453A]"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={backupHostInput}
+                onChange={(e) => setBackupHostInput(e.target.value)}
+                placeholder="Tailscale IP (100.x.x.x) or domain"
+                className="font-mono-num min-h-[40px] flex-1 rounded-[11px] border border-white/[0.08] bg-[#262629] px-3 text-[13px] text-white outline-none placeholder:text-white/30 focus:border-[#0A84FF]"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!backupHostInput.trim()) return;
+                  addBackupHost(backupHostInput);
+                  setBackupHostInput('');
+                  setStatusMsg('Backup route saved for automatic cross-network failover.');
+                }}
+                className="ios-press min-h-[40px] rounded-[11px] bg-[#0A84FF] px-3.5 text-[12.5px] font-semibold text-white"
+              >
+                Add
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Trackpad & Haptics */}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'clickit-pwa-v10';
+const CACHE_NAME = 'clickit-pwa-v11';
 const SHELL_ASSETS = [
   '/',
   '/index.html',

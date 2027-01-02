@@ -10,6 +10,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="icon" type="image/png" href="./icon.png" />
   <link rel="apple-touch-icon" href="./icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #000000;
@@ -43,11 +46,15 @@
     html {
       background: var(--bg);
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
       scroll-behavior: smooth;
       text-rendering: optimizeLegibility;
+    }
+
+    h1, h2, h3, .brand, .phone-brand-title {
+      font-family: "Space Grotesk", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
     }
 
     body {
@@ -60,7 +67,7 @@
 
     a { color: inherit; text-decoration: none; }
     button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-    .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .mono { font-variant-numeric: tabular-nums; font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
     /* Top Translucent Bar */
     .topbar {
@@ -87,17 +94,50 @@
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 11px;
+      gap: 13px;
       font-weight: 700;
-      font-size: 18px;
-      letter-spacing: -0.03em;
+      font-size: 23px;
+      letter-spacing: -0.035em;
     }
 
     .brand img {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
       display: block;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    }
+
+    .hero-brand-lockup {
+      display: inline-flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .hero-brand-lockup img {
+      width: 76px;
+      height: 76px;
+      border-radius: 18px;
+      display: block;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65);
+    }
+
+    .hero-brand-name {
+      font-family: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      line-height: 1.08;
+    }
+
+    .hero-brand-tag {
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-top: 4px;
     }
 
     .nav {
@@ -322,15 +362,15 @@
     }
 
     .phone-brand img {
-      width: 28px;
-      height: 28px;
-      border-radius: 7px;
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
     }
 
     .phone-brand-title {
-      font-size: 13.5px;
+      font-size: 15px;
       font-weight: 700;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.025em;
       line-height: 1.15;
     }
 
@@ -940,6 +980,10 @@
     /* Mobile (iOS & Android) */
     @media (max-width: 640px) {
       .topbar-inner { padding: 12px 16px; }
+      .brand { font-size: 20px; gap: 10px; }
+      .brand img { width: 42px; height: 42px; border-radius: 10px; }
+      .hero-brand-lockup img { width: 64px; height: 64px; border-radius: 15px; }
+      .hero-brand-name { font-size: 24px; }
       .container { padding: 0 16px; }
       .nav { display: none; }
       .section { padding: 52px 0; }
@@ -990,9 +1034,17 @@
       <!-- HERO -->
       <section class="hero">
         <div>
-          <div class="eyebrow-pill">
+          <div class="hero-brand-lockup">
+            <img src="./icon.png" alt="Click-It" />
+            <div>
+              <div class="hero-brand-name">Click-It</div>
+              <div class="hero-brand-tag">Control your laptop remotely from your phone</div>
+            </div>
+          </div>
+
+          <div class="eyebrow-pill" style="display:inline-flex;margin-bottom:18px;">
             <span class="dot-live"></span>
-            <span id="release-badge">v1.2.1 · Windows, Android, iOS &amp; macOS</span>
+            <span id="release-badge">v1.2.2 · Windows, Android, iOS &amp; macOS</span>
           </div>
 
           <h1>Control your laptop remotely from <span class="accent">any phone.</span></h1>
@@ -1315,9 +1367,9 @@
               <div class="card-icon">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
               </div>
-              <h3>Local-First Privacy</h3>
+              <h3>Cross-Network Auto-Switch</h3>
               <p>
-                Stays 100% on your own Wi-Fi (or optional private Tailscale VPN). Protected by one-time 6-digit PINs, SHA-256 tokens, and instant revoke.
+                Saves both your Local Wi-Fi and Tailscale/Remote routes automatically. Switch between home Wi-Fi, office Wi-Fi, or 4G/5G and Click-It reconnects within seconds.
               </p>
             </div>
           </article>
@@ -1392,8 +1444,8 @@
             <p>Yes. Scan the laptop QR code with your iPhone or iPad Camera to open Click-It in Safari, then tap Share → Add to Home Screen for a full-screen remote with zero App Store download.</p>
           </details>
           <details class="faq">
-            <summary>Can I control my laptop away from home?</summary>
-            <p>Yes. Install free Tailscale on both your laptop and phone, then select the Tailscale tab in the Laptop QR Hub to pair over your private encrypted VPN from anywhere.</p>
+            <summary>Can I stay connected when my phone and laptop are on different networks?</summary>
+            <p>Yes. Install free Tailscale on both your laptop and phone — Click-It automatically detects and saves your Tailscale IP alongside your local Wi-Fi IP, then fails over in ~3 seconds whenever you switch between Wi-Fi and 4G/5G (or add any custom remote route in Settings).</p>
           </details>
           <details class="faq">
             <summary>Why does Windows ask for Firewall permission on install?</summary>
@@ -1420,8 +1472,8 @@
 
   <footer>
     <div class="container footer-inner">
-      <div class="brand" style="font-size:15px;">
-        <img src="./icon.png" alt="Click-It" style="width:24px;height:24px;border-radius:6px;" />
+      <div class="brand" style="font-size:18px;gap:11px;">
+        <img src="./icon.png" alt="Click-It" style="width:36px;height:36px;border-radius:9px;" />
         <span>Click-It</span>
       </div>
       <div class="footer-links">

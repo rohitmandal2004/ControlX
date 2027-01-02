@@ -3,7 +3,7 @@ import { QrCode, Wifi, MousePointer2 } from 'lucide-react';
 import { QrPairingPrefill, useControlX } from '../contexts/ControlXContext';
 import { QrScannerModal } from '../components/QrScannerModal';
 import { ControlXLogo } from '../components/ControlXLogo';
-import { confirmPairing } from '../services/controlxClient';
+import { confirmPairing, mergeCandidateHosts } from '../services/controlxClient';
 
 const STEPS = [
   {
@@ -53,6 +53,14 @@ export const WelcomePage: React.FC = () => {
         const port = data.port || 8765;
         const useTls = Boolean(data.useTls);
         const res = await confirmPairing(data.host, port, useTls, data.pin, detectDeviceLabel());
+        const alternateHosts = mergeCandidateHosts(data.host, [
+          ...(data.alternateHosts || []),
+          res.endpoints?.lan_ip,
+          res.endpoints?.tailscale_ip,
+          res.endpoints?.wireguard_ip,
+          res.endpoints?.public_host,
+          ...(res.endpoints?.lan_ips || []),
+        ]);
         saveAndConnect({
           host: data.host,
           port,
@@ -62,6 +70,7 @@ export const WelcomePage: React.FC = () => {
           tokenId: res.token_id,
           deviceName: res.device_name,
           laptopName: res.laptop_name,
+          alternateHosts,
         });
         return;
       } catch (err) {
@@ -81,13 +90,13 @@ export const WelcomePage: React.FC = () => {
       <div>
         {/* Flagship Apple-style App Icon Hero */}
         <div className="mb-8 flex flex-col items-start">
-          <div className="mb-5 flex items-center gap-4">
-            <ControlXLogo className="h-[74px] w-[74px] shrink-0 drop-shadow-[0_12px_28px_rgba(0,0,0,0.65)]" />
+          <div className="mb-6 flex items-center gap-4">
+            <ControlXLogo className="h-[92px] w-[92px] shrink-0 drop-shadow-[0_14px_30px_rgba(0,0,0,0.68)]" />
             <div>
-              <div className="text-[22px] font-bold tracking-[-0.03em] text-white leading-tight">
+              <div className="font-display text-[28px] font-bold tracking-[-0.035em] text-white leading-tight">
                 Click-It
               </div>
-              <div className="mt-0.5 text-[13px] font-medium text-white/50">
+              <div className="mt-1 text-[13px] font-medium text-white/55">
                 Control Your Laptop Remotely
               </div>
             </div>

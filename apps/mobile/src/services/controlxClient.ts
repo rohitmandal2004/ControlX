@@ -20,6 +20,24 @@ export interface StoredConnectionConfig {
   tokenId: string;
   deviceName: string;
   laptopName: string;
+  alternateHosts?: string[];
+}
+
+export function mergeCandidateHosts(
+  primary: string,
+  extras: Array<string | null | undefined> = []
+): string[] {
+  const seen = new Set<string>();
+  const cleanPrimary = primary.trim();
+  if (cleanPrimary) seen.add(cleanPrimary);
+  const out: string[] = [];
+  for (const raw of extras) {
+    const h = (raw || '').trim();
+    if (!h || h === '127.0.0.1' || h === 'localhost' || seen.has(h)) continue;
+    seen.add(h);
+    out.push(h);
+  }
+  return out;
 }
 
 export interface AgentDiagnostics {
@@ -79,7 +97,10 @@ export class ControlXClient {
   private state: ConnectionState = 'disconnected';
   private reconnectTimer: number | null = null;
   private heartbeatTimer: number | null = null;
+  private connectTimeoutTimer: number | null = null;
   private reconnectAttempt = 0;
+  private candidateIndex = 0;
+  private activeHost: string | null = null;
   private manualDisconnect = false;
 
   private pending = new Map<
@@ -92,7 +113,7 @@ export class ControlXClient {
   public onLatencyUpdate: ((latencyMs: number) => void) | null = null;
   public onServerEvent: ((event: string, data: unknown) => void) | null = null;
   public onError: ((message: string) => void) | null = null;
-  public onHostRediscovered: ((newHost: string, newPort: number) => void) | null = null;
+  public onHostRediscovered: ((newHost: string, newPort: number, alternates?: string[]) => void) | null = null;
 
   private setState(next: ConnectionState) {
     this.state = next;
@@ -103,10 +124,29 @@ export class ControlXClient {
     return this.state;
   }
 
+  private getCandidates(): string[] {
+    if (!this.config) return [];
+    const list = [this.config.host.trim(), ...(this.config.alternateHosts || [])];
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const h of list) {
+      const clean = h.trim();
+      if (!clean || seen.has(clean)) continue;
+      seen.add(clean);
+      out.push(clean);
+    }
+    return out;
+  }
+
+  public updateConfig(config: StoredConnectionConfig) {
+    this.config = config;
+  }
+
   public connect(config: StoredConnectionConfig) {
     this.config = config;
     this.manualDisconnect = false;
     this.reconnectAttempt = 0;
+    this.candidateIndex = 0;
     this.openSocket();
   }
 
@@ -114,13 +154,18 @@ export class ControlXClient {
     if (!this.config || this.manualDisconnect) return;
     if (!this.ws || this.ws.readyState === WebSocket.CLOSED || this.ws.readyState === WebSocket.CLOSING) {
       this.reconnectAttempt = 0;
+      this.candidateIndex = 0;
       this.openSocket();
     } else if (this.ws.readyState === WebSocket.OPEN && this.sessionId) {
-      this.sendCommand('ping', { client_time: Date.now() }, 3000).catch(() => {
+      this.sendCommand('ping', { client_time: Date.now() }, 2500).catch(() => {
         if (!this.manualDisconnect) {
           this.openSocket();
         }
       });
+    } else if (this.ws.readyState === WebSocket.CONNECTING) {
+      // Network changed mid-handshake — restart immediately so we don't wait on a dead interface
+      this.reconnectAttempt = 0;
+      this.openSocket();
     }
   }
 
@@ -145,6 +190,8 @@ export class ControlXClient {
     this.clearTimers();
     if (this.ws) {
       try {
+        this.ws.onclose = null;
+        this.ws.onerror = null;
         this.ws.close();
       } catch {
         // ignore
@@ -152,12 +199,42 @@ export class ControlXClient {
       this.ws = null;
     }
 
+    const candidates = this.getCandidates();
+    if (candidates.length === 0) return;
+    const targetHost = candidates[this.candidateIndex % candidates.length];
+    this.activeHost = targetHost;
+
     this.setState(this.reconnectAttempt > 0 ? 'reconnecting' : 'connecting');
-    const url = buildWsUrl(this.config.host, this.config.port, this.config.useTls, this.config.token);
+    const url = buildWsUrl(targetHost, this.config.port, this.config.useTls, this.config.token);
 
     try {
       const ws = new WebSocket(url);
       this.ws = ws;
+
+      // Fast 3.5s handshake timeout so switching Wi-Fi <-> 4G/5G fails over immediately instead of hanging 25s
+      this.connectTimeoutTimer = window.setTimeout(() => {
+        if (this.ws === ws && ws.readyState !== WebSocket.OPEN) {
+          try {
+            ws.onclose = null;
+            ws.close();
+          } catch {
+            // ignore
+          }
+          if (this.ws === ws) {
+            this.ws = null;
+            if (!this.manualDisconnect) {
+              this.scheduleReconnect(true);
+            }
+          }
+        }
+      }, 3500);
+
+      ws.onopen = () => {
+        if (this.connectTimeoutTimer !== null) {
+          window.clearTimeout(this.connectTimeoutTimer);
+          this.connectTimeoutTimer = null;
+        }
+      };
 
       ws.onmessage = (event) => {
         try {
@@ -169,6 +246,10 @@ export class ControlXClient {
       };
 
       ws.onclose = (evt) => {
+        if (this.connectTimeoutTimer !== null) {
+          window.clearTimeout(this.connectTimeoutTimer);
+          this.connectTimeoutTimer = null;
+        }
         this.clearHeartbeat();
         this.rejectAllPending('Connection closed');
         this.sessionId = null;
@@ -181,17 +262,17 @@ export class ControlXClient {
         }
 
         if (!this.manualDisconnect) {
-          this.scheduleReconnect();
+          this.scheduleReconnect(false);
         } else {
           this.setState('disconnected');
         }
       };
 
       ws.onerror = () => {
-        // onclose will trigger reconnect
+        // onclose or timeout will trigger fast failover
       };
     } catch {
-      this.scheduleReconnect();
+      this.scheduleReconnect(true);
     }
   }
 
@@ -201,6 +282,15 @@ export class ControlXClient {
         const ready = msg.data as SessionReadyData;
         this.sessionId = ready.session_id;
         this.reconnectAttempt = 0;
+        this.candidateIndex = 0;
+        if (this.config && this.activeHost && this.activeHost !== this.config.host) {
+          const nextAlts = mergeCandidateHosts(this.activeHost, [
+            this.config.host,
+            ...(this.config.alternateHosts || []),
+          ]);
+          this.config = { ...this.config, host: this.activeHost, alternateHosts: nextAlts };
+          this.onHostRediscovered?.(this.config.host, this.config.port, nextAlts);
+        }
         this.setState('connected');
         this.startHeartbeat();
         this.onSessionReady?.(ready);
@@ -248,12 +338,15 @@ export class ControlXClient {
     this.clearHeartbeat();
     const pingOnce = () => {
       if (this.state !== 'connected') return;
-      this.sendCommand('ping', { client_time: Date.now() }, 4000).catch(() => {
-        // heartbeat timeout
+      this.sendCommand('ping', { client_time: Date.now() }, 3000).catch(() => {
+        // Heartbeat failed (network likely switched) — fail over immediately
+        if (!this.manualDisconnect) {
+          this.openSocket();
+        }
       });
     };
     pingOnce();
-    this.heartbeatTimer = window.setInterval(pingOnce, 5000);
+    this.heartbeatTimer = window.setInterval(pingOnce, 4000);
   }
 
   private clearHeartbeat() {
@@ -265,31 +358,57 @@ export class ControlXClient {
 
   private clearTimers() {
     this.clearHeartbeat();
+    if (this.connectTimeoutTimer !== null) {
+      window.clearTimeout(this.connectTimeoutTimer);
+      this.connectTimeoutTimer = null;
+    }
     if (this.reconnectTimer !== null) {
       window.clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
   }
 
-  private scheduleReconnect() {
+  private scheduleReconnect(immediateFailover = false) {
     this.reconnectAttempt += 1;
-    const delayMs = Math.min(15000, 1000 * Math.pow(1.7, Math.min(this.reconnectAttempt - 1, 6)));
+    const candidates = this.getCandidates();
+    if (candidates.length > 1) {
+      this.candidateIndex = (this.candidateIndex + 1) % candidates.length;
+    }
+
+    // Fast failover across alternate hosts (LAN <-> Tailscale/Remote), then short 1s..4s polling
+    const stillTryingOtherRoutes = candidates.length > 1 && this.candidateIndex !== 0;
+    const delayMs =
+      stillTryingOtherRoutes || immediateFailover
+        ? 350
+        : Math.min(4000, 900 + Math.min(this.reconnectAttempt, 5) * 600);
+
     this.setState('reconnecting');
     this.reconnectTimer = window.setTimeout(async () => {
       if (this.manualDisconnect) return;
-      // On local Wi-Fi, automatically rediscover the laptop if the router changed its LAN IP
-      if (
-        this.config &&
-        this.config.networkPreference === 'local' &&
-        (this.reconnectAttempt === 2 || this.reconnectAttempt === 5)
-      ) {
-        const found = await discoverLaptopsOnLan(900);
+      // Periodically probe UDP LAN discovery so switching Wi-Fi or DHCP IP changes heal automatically
+      if (this.config && (this.reconnectAttempt % 2 === 0)) {
+        const found = await discoverLaptopsOnLan(750);
         const match = found.find(
           (d) => d.hostname && this.config && d.hostname.toLowerCase() === this.config.laptopName.toLowerCase()
         );
-        if (match && match.lan_ip && this.config && match.lan_ip !== this.config.host) {
-          this.config = { ...this.config, host: match.lan_ip, port: match.port || this.config.port };
-          this.onHostRediscovered?.(this.config.host, this.config.port);
+        if (match && this.config) {
+          const discoveredHosts = [match.lan_ip, match.tailscale_ip].filter(Boolean) as string[];
+          const merged = mergeCandidateHosts(match.lan_ip || this.config.host, [
+            ...discoveredHosts,
+            this.config.host,
+            ...(this.config.alternateHosts || []),
+          ]);
+          const nextPrimary = match.lan_ip || this.config.host;
+          if (nextPrimary !== this.config.host || merged.length !== (this.config.alternateHosts || []).length) {
+            this.config = {
+              ...this.config,
+              host: nextPrimary,
+              port: match.port || this.config.port,
+              alternateHosts: merged,
+            };
+            this.candidateIndex = 0;
+            this.onHostRediscovered?.(this.config.host, this.config.port, merged);
+          }
         }
       }
       if (!this.manualDisconnect) {
@@ -387,6 +506,13 @@ export async function confirmPairing(
   permissions: DevicePermissions;
   laptop_name: string;
   network_mode: 'local' | 'tailscale' | 'wireguard' | 'remote';
+  endpoints?: {
+    lan_ip?: string | null;
+    tailscale_ip?: string | null;
+    wireguard_ip?: string | null;
+    lan_ips?: string[];
+    public_host?: string | null;
+  };
 }> {
   const res = await fetch(`${buildHttpBase(host, port, useTls)}/api/v1/pair/confirm`, {
     method: 'POST',

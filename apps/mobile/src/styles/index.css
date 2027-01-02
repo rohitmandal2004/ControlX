@@ -43,7 +43,7 @@ body,
   min-height: 100dvh;
   background-color: var(--ios-bg);
   color: var(--ios-label);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-optical-sizing: auto;
@@ -54,28 +54,35 @@ body,
   background-color: #000000;
 }
 
+.font-display {
+  font-family: "Space Grotesk", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
 .font-mono-num {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums;
 }
 
-/* SF Pro Optical Type Ramp */
+/* Display Optical Type Ramp */
 .ios-title-xl {
+  font-family: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
   font-weight: 700;
-  letter-spacing: -0.034em;
-  line-height: 1.08;
+  letter-spacing: -0.036em;
+  line-height: 1.06;
 }
 
 .ios-title-lg {
+  font-family: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
   font-weight: 700;
-  letter-spacing: -0.028em;
-  line-height: 1.12;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
 }
 
 .ios-title-md {
+  font-family: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
   font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  letter-spacing: -0.022em;
+  line-height: 1.18;
 }
 
 .ios-section-label {

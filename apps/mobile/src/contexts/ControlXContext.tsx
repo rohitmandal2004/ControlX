@@ -3,6 +3,8 @@ import { CommandType, DevicePermissions, SystemTelemetry } from '../../../../sha
 import {
   ConnectionState,
   ControlXClient,
+  fetchDiagnostics,
+  mergeCandidateHosts,
   SessionReadyData,
   StoredConnectionConfig,
 } from '../services/controlxClient';
@@ -34,6 +36,7 @@ export interface QrPairingPrefill {
   pin?: string;
   useTls?: boolean;
   mode?: 'local' | 'remote';
+  alternateHosts?: string[];
 }
 
 const STORAGE_CONN_KEY = 'controlx.connection.v1';
@@ -55,6 +58,8 @@ function consumeQrPrefillFromUrl(): QrPairingPrefill | null {
   const portRaw = params.get('port');
   const tlsRaw = params.get('tls');
   const modeRaw = params.get('mode');
+  const remoteRaw = params.get('remote')?.trim();
+  const lanRaw = params.get('lan')?.trim();
 
   if (!pin && !host) return null;
 
@@ -66,12 +71,15 @@ function consumeQrPrefillFromUrl(): QrPairingPrefill | null {
     // ignore
   }
 
+  const alternateHosts = [remoteRaw, lanRaw].filter((v): v is string => Boolean(v && v !== host));
+
   return {
     host: host || undefined,
     port: portRaw && !Number.isNaN(Number(portRaw)) ? Number(portRaw) : undefined,
     pin: pin || undefined,
     useTls: tlsRaw === '1' ? true : tlsRaw === '0' ? false : undefined,
     mode: modeRaw === 'remote' ? 'remote' : modeRaw === 'local' ? 'local' : undefined,
+    alternateHosts: alternateHosts.length > 0 ? alternateHosts : undefined,
   };
 }
 
@@ -91,6 +99,8 @@ interface ControlXContextValue {
   touchpadPrefs: TouchpadPreferences;
   updateTouchpadPrefs: (patch: Partial<TouchpadPreferences>) => void;
   saveAndConnect: (cfg: StoredConnectionConfig) => void;
+  addBackupHost: (host: string) => void;
+  removeBackupHost: (host: string) => void;
   disconnect: () => void;
   forgetDevice: () => void;
   sendCommand: <T = unknown>(type: CommandType, payload?: Record<string, unknown>) => Promise<T>;
@@ -164,13 +174,42 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         .sendCommand<SystemTelemetry>('system.info', {})
         .then((t) => setTelemetry(t))
         .catch(() => {});
+
+      // Harvest all active laptop interfaces (LAN + Tailscale + WireGuard) for seamless cross-network failover
+      const current = loadStoredConfig();
+      if (current) {
+        fetchDiagnostics(current.host, current.port, current.useTls)
+          .then((diag) => {
+            const extras = [
+              diag.interfaces.primary_lan_ip,
+              diag.interfaces.primary_tailscale_ip,
+              diag.interfaces.primary_wireguard_ip,
+              ...(diag.interfaces.lan_ips || []),
+            ];
+            setConnectionConfig((prev) => {
+              if (!prev) return prev;
+              const merged = mergeCandidateHosts(prev.host, [...(prev.alternateHosts || []), ...extras]);
+              if (JSON.stringify(merged) === JSON.stringify(prev.alternateHosts || [])) return prev;
+              const updated = { ...prev, alternateHosts: merged };
+              localStorage.setItem(STORAGE_CONN_KEY, JSON.stringify(updated));
+              client.updateConfig(updated);
+              return updated;
+            });
+          })
+          .catch(() => {});
+      }
     };
     client.onLatencyUpdate = (ms) => setLatencyMs(ms);
     client.onError = (msg) => setLastError(msg);
-    client.onHostRediscovered = (newHost, newPort) => {
+    client.onHostRediscovered = (newHost, newPort, alternates) => {
       setConnectionConfig((prev) => {
         if (!prev) return prev;
-        const updated = { ...prev, host: newHost, port: newPort };
+        const updated = {
+          ...prev,
+          host: newHost,
+          port: newPort,
+          alternateHosts: alternates ?? prev.alternateHosts,
+        };
         localStorage.setItem(STORAGE_CONN_KEY, JSON.stringify(updated));
         return updated;
       });
@@ -187,12 +226,19 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     };
     const handleOnline = () => client.ensureConnected();
+    const handleFocus = () => client.ensureConnected();
     document.addEventListener('visibilitychange', handleResume);
     window.addEventListener('online', handleOnline);
+    window.addEventListener('focus', handleFocus);
+
+    const netConn = (navigator as Navigator & { connection?: EventTarget }).connection;
+    netConn?.addEventListener?.('change', handleOnline);
 
     return () => {
       document.removeEventListener('visibilitychange', handleResume);
       window.removeEventListener('online', handleOnline);
+      window.removeEventListener('focus', handleFocus);
+      netConn?.removeEventListener?.('change', handleOnline);
       client.disconnect();
     };
   }, []);
@@ -237,6 +283,31 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setLastError(null);
     clientRef.current!.connect(cfg);
     setScreen('dashboard');
+  }, []);
+
+  const addBackupHost = useCallback((rawHost: string) => {
+    const clean = rawHost.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+    if (!clean) return;
+    setConnectionConfig((prev) => {
+      if (!prev) return prev;
+      const merged = mergeCandidateHosts(prev.host, [...(prev.alternateHosts || []), clean]);
+      const updated = { ...prev, alternateHosts: merged };
+      localStorage.setItem(STORAGE_CONN_KEY, JSON.stringify(updated));
+      clientRef.current!.updateConfig(updated);
+      clientRef.current!.ensureConnected();
+      return updated;
+    });
+  }, []);
+
+  const removeBackupHost = useCallback((hostToRemove: string) => {
+    setConnectionConfig((prev) => {
+      if (!prev) return prev;
+      const nextAlts = (prev.alternateHosts || []).filter((h) => h !== hostToRemove);
+      const updated = { ...prev, alternateHosts: nextAlts };
+      localStorage.setItem(STORAGE_CONN_KEY, JSON.stringify(updated));
+      clientRef.current!.updateConfig(updated);
+      return updated;
+    });
   }, []);
 
   const disconnect = useCallback(() => {
@@ -285,6 +356,8 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       touchpadPrefs,
       updateTouchpadPrefs,
       saveAndConnect,
+      addBackupHost,
+      removeBackupHost,
       disconnect,
       forgetDevice,
       sendCommand,
@@ -306,6 +379,8 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       touchpadPrefs,
       updateTouchpadPrefs,
       saveAndConnect,
+      addBackupHost,
+      removeBackupHost,
       disconnect,
       forgetDevice,
       sendCommand,

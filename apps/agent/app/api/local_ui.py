@@ -71,15 +71,19 @@ def build_pairing_payload(request: Request, network: str = "lan") -> dict[str, A
         active_net = "lan"
 
     base_url = f"{scheme}://{target_host}:{settings.port}"
-    query = urllib.parse.urlencode(
-        {
-            "host": target_host,
-            "port": str(settings.port),
-            "pin": pin,
-            "tls": "1" if use_tls else "0",
-            "mode": "remote" if active_net in ("tailscale", "wireguard") else "local",
-        }
-    )
+    query_params: dict[str, str] = {
+        "host": target_host,
+        "port": str(settings.port),
+        "pin": pin,
+        "tls": "1" if use_tls else "0",
+        "mode": "remote" if active_net in ("tailscale", "wireguard") else "local",
+    }
+    remote_fallback = ts_ip or wg_ip
+    if remote_fallback and remote_fallback != target_host:
+        query_params["remote"] = remote_fallback
+    if lan_ip and lan_ip != target_host:
+        query_params["lan"] = lan_ip
+    query = urllib.parse.urlencode(query_params)
     qr_url = f"{base_url}/?{query}"
     apk_url = f"{base_url}/download/ControlX.apk"
 
@@ -136,6 +140,9 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/png" href="/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <title>Click-It — Connect Your Phone</title>
   <style>
     :root {
@@ -155,7 +162,7 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
       min-height: 100vh;
       background-color: var(--bg);
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       -webkit-font-smoothing: antialiased;
       display: flex;
       justify-content: center;
@@ -169,11 +176,14 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
     }
     .brand { display: flex; align-items: center; gap: 14px; }
     .logo {
-      width: 56px; height: 56px; display: block; flex-shrink: 0;
-      filter: drop-shadow(0 6px 16px rgba(0,0,0,0.55));
+      width: 74px; height: 74px; display: block; flex-shrink: 0;
+      filter: drop-shadow(0 8px 20px rgba(0,0,0,0.58));
     }
-    .logo img { width: 100%; height: 100%; display: block; border-radius: 14px; }
-    h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.03em; }
+    .logo img { width: 100%; height: 100%; display: block; border-radius: 17px; }
+    h1 {
+      margin: 0; font-family: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
+      font-size: 28px; font-weight: 700; letter-spacing: -0.03em;
+    }
     .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
     .pill {
       display: inline-flex; align-items: center; gap: 8px; padding: 9px 15px;
@@ -378,9 +388,10 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
           <details class="help">
             <summary>Phone can't connect? Tap here for help</summary>
             <div style="margin-top:8px;">
-              1. Confirm phone &amp; laptop are on the same Wi-Fi.<br/>
-              2. If Windows blocked it, re-run <strong>Click-It Setup</strong> and click <strong>Yes</strong> on the Windows permission prompt.<br/>
-              3. iPhone / iPad users: scan the <strong>2. Connect Phone</strong> QR with the Camera app to open in Safari, then tap Share &rarr; Add to Home Screen.
+              1. Same Wi-Fi: confirm both devices are on the same router.<br/>
+              2. <strong>Different networks (4G/5G or another Wi-Fi):</strong> install free <strong>Tailscale</strong> on both your laptop and phone — Click-It saves both your Wi-Fi and Tailscale routes and switches automatically.<br/>
+              3. If Windows blocked it, re-run <strong>Click-It Setup</strong> and click <strong>Yes</strong> on the Firewall prompt.<br/>
+              4. iPhone / iPad users: scan the <strong>2. Connect Phone</strong> QR with Camera to open in Safari, then tap Share &rarr; Add to Home Screen.
             </div>
           </details>
 

@@ -1,4 +1,4 @@
-﻿# Install ControlX as a native Windows application (Program files, Start Menu, Desktop shortcut, Uninstaller, Firewall)
+# Install ControlX as a native Windows application (Program files, Start Menu, Desktop shortcut, Uninstaller, Firewall)
 param(
     [switch]$Uninstall,
     [switch]$SkipFirewall,

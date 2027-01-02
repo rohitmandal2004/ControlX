@@ -12,7 +12,12 @@ import {
   Radar,
 } from 'lucide-react';
 import { QrPairingPrefill, useControlX } from '../contexts/ControlXContext';
-import { AgentDiagnostics, confirmPairing, fetchDiagnostics } from '../services/controlxClient';
+import {
+  AgentDiagnostics,
+  confirmPairing,
+  fetchDiagnostics,
+  mergeCandidateHosts,
+} from '../services/controlxClient';
 import { IOSSegmentedControl, IOSSwitch } from '../components/IOSControls';
 import { QrScannerModal } from '../components/QrScannerModal';
 import { ControlXLogo } from '../components/ControlXLogo';
@@ -110,6 +115,14 @@ export const PairingPage: React.FC = () => {
         targetPin,
         deviceName.trim() || 'Smartphone'
       );
+      const alternateHosts = mergeCandidateHosts(targetHost.trim(), [
+        ...(qrPrefill?.alternateHosts || []),
+        res.endpoints?.lan_ip,
+        res.endpoints?.tailscale_ip,
+        res.endpoints?.wireguard_ip,
+        res.endpoints?.public_host,
+        ...(res.endpoints?.lan_ips || []),
+      ]);
       saveAndConnect({
         host: targetHost.trim(),
         port: targetPort,
@@ -119,6 +132,7 @@ export const PairingPage: React.FC = () => {
         tokenId: res.token_id,
         deviceName: res.device_name,
         laptopName: res.laptop_name,
+        alternateHosts,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Pairing failed.');
@@ -209,9 +223,9 @@ export const PairingPage: React.FC = () => {
           <ChevronLeft className="h-5 w-5" />
           <span>Back</span>
         </button>
-        <div className="flex items-center gap-2">
-          <ControlXLogo className="h-7 w-7" />
-          <span className="text-[14px] font-semibold tracking-[-0.015em] text-white/75">Pair Device</span>
+        <div className="flex items-center gap-2.5">
+          <ControlXLogo className="h-9 w-9" />
+          <span className="font-display text-[16px] font-bold tracking-[-0.02em] text-white/85">Click-It</span>
         </div>
       </div>
 

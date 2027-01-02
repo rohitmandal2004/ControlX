@@ -21,15 +21,19 @@ export function parseControlXQr(raw: string): QrPairingPrefill | null {
     const pin = params.get('pin')?.replace(/\D/g, '').slice(0, 6);
     const tlsRaw = params.get('tls');
     const modeRaw = params.get('mode');
+    const remoteRaw = params.get('remote')?.trim();
+    const lanRaw = params.get('lan')?.trim();
 
     if (!host) return null;
     const portNum = Number(portRaw);
+    const alternateHosts = [remoteRaw, lanRaw].filter((v): v is string => Boolean(v && v !== host));
     return {
       host,
       port: Number.isFinite(portNum) && portNum > 0 ? portNum : 8765,
       pin: pin && pin.length === 6 ? pin : undefined,
       useTls: tlsRaw === '1' ? true : tlsRaw === '0' ? false : url.protocol === 'https:',
       mode: modeRaw === 'remote' ? 'remote' : 'local',
+      alternateHosts: alternateHosts.length > 0 ? alternateHosts : undefined,
     };
   } catch {
     // Support JSON QR payload fallback
