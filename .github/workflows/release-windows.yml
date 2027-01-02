@@ -80,7 +80,7 @@ jobs:
 
   build-macos:
     needs: build-android
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - name: Checkout repository
