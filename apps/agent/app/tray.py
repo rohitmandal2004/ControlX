@@ -105,6 +105,31 @@ def run_tray(app: Any, shutdown_callback: Callable[[], None]) -> None:
         set_startup_enabled(not is_startup_enabled())
         icon.update_menu()
 
+    def is_tunnel_active(_item: Any) -> bool:
+        mgr = getattr(app.state, "tunnel_mgr", None)
+        if not mgr:
+            return False
+        return mgr.status_dict().get("status") in ("downloading", "starting", "running")
+
+    def on_toggle_tunnel(icon: Any, _item: Any) -> None:
+        mgr = getattr(app.state, "tunnel_mgr", None)
+        if not mgr:
+            return
+        cur = mgr.status_dict().get("status")
+        if cur in ("downloading", "starting", "running"):
+            mgr.stop()
+            try:
+                icon.notify("Mobile Data (4G/5G) tunnel stopped.", "Click-It")
+            except Exception:
+                pass
+        else:
+            mgr.start_async()
+            try:
+                icon.notify("Starting Mobile Data (4G/5G) tunnel...", "Click-It")
+            except Exception:
+                pass
+        icon.update_menu()
+
     def on_open_logs(_icon: Any, _item: Any) -> None:
         log_dir = app.state.settings.data_dir / "logs"
         if os.name == "nt" and log_dir.exists():
@@ -139,6 +164,11 @@ def run_tray(app: Any, shutdown_callback: Callable[[], None]) -> None:
         pystray.MenuItem(get_pin_label, None, enabled=False),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem("Generate New Pairing PIN", on_rotate_pin),
+        pystray.MenuItem(
+            "Mobile Data (4G/5G) Tunnel",
+            on_toggle_tunnel,
+            checked=is_tunnel_active,
+        ),
         pystray.MenuItem(
             "Start on Windows Login",
             on_toggle_startup,

@@ -231,8 +231,12 @@ class WebSocketManager:
         if cmd.auth.token_id != session.token_id or cmd.auth.session_id != session.session_id:
             return make_error(cmd.request_id, "AUTH_MISMATCH", "Command auth context does not match active session.")
 
-        # Replay & duplicate check
-        ok, replay_err = self.security.replay_guard.check_and_record(cmd.request_id, cmd.timestamp)
+        # Replay & duplicate check (allow clock skew for heartbeat pings so skewed phones don't loop)
+        ok, replay_err = self.security.replay_guard.check_and_record(
+            cmd.request_id,
+            cmd.timestamp,
+            allow_clock_skew=(cmd.type == "ping"),
+        )
         if not ok:
             return make_error(cmd.request_id, replay_err or "REPLAY_REJECTED", "Duplicate or stale command rejected.")
 

@@ -103,10 +103,13 @@ class ReplayGuard:
         self._seen: OrderedDict[str, float] = OrderedDict()
         self._lock = threading.Lock()
 
-    def check_and_record(self, request_id: str, client_timestamp_ms: int) -> tuple[bool, str | None]:
-        now_ms = int(time.time() * 1000)
-        if abs(now_ms - client_timestamp_ms) > int(self.max_skew_seconds * 1000):
-            return False, "STALE_TIMESTAMP"
+    def check_and_record(
+        self, request_id: str, client_timestamp_ms: int, allow_clock_skew: bool = False
+    ) -> tuple[bool, str | None]:
+        if not allow_clock_skew:
+            now_ms = int(time.time() * 1000)
+            if abs(now_ms - client_timestamp_ms) > int(self.max_skew_seconds * 1000):
+                return False, "STALE_TIMESTAMP"
 
         now_mono = time.monotonic()
         with self._lock:
@@ -263,10 +266,23 @@ class SecurityManager:
                             return None
                     except ValueError:
                         return None
-                    device.last_seen_at = now.isoformat()
-                    if client_ip:
-                        device.last_ip = client_ip
-                    self._save_state()
+                    ip_changed = bool(client_ip and client_ip != device.last_ip)
+                    should_persist = ip_changed
+                    if not should_persist:
+                        if not device.last_seen_at:
+                            should_persist = True
+                        else:
+                            try:
+                                last_dt = datetime.fromisoformat(device.last_seen_at)
+                                if (now - last_dt).total_seconds() >= 60.0:
+                                    should_persist = True
+                            except ValueError:
+                                should_persist = True
+                    if should_persist:
+                        device.last_seen_at = now.isoformat()
+                        if client_ip:
+                            device.last_ip = client_ip
+                        self._save_state()
                     return device.model_copy(deep=True)
         return None
 

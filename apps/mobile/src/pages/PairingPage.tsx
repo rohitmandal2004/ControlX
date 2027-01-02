@@ -14,9 +14,13 @@ import {
 import { QrPairingPrefill, useControlX } from '../contexts/ControlXContext';
 import {
   AgentDiagnostics,
-  confirmPairing,
+  collectEndpointsList,
+  confirmPairingWithFailover,
+  endpointsFromAgentInfo,
   fetchDiagnostics,
+  formatEndpointSpec,
   mergeCandidateHosts,
+  parseEndpointSpec,
 } from '../services/controlxClient';
 import { IOSSegmentedControl, IOSSwitch } from '../components/IOSControls';
 import { QrScannerModal } from '../components/QrScannerModal';
@@ -103,31 +107,41 @@ export const PairingPage: React.FC = () => {
     targetPort: number,
     targetTls: boolean,
     targetPin: string,
-    targetMode: 'local' | 'remote'
+    targetMode: 'local' | 'remote',
+    extraAlts?: string[]
   ) => {
     setPairing(true);
     setError(null);
     try {
-      const res = await confirmPairing(
-        targetHost,
-        targetPort,
-        targetTls,
-        targetPin,
-        deviceName.trim() || 'Smartphone'
-      );
-      const alternateHosts = mergeCandidateHosts(targetHost.trim(), [
-        ...(qrPrefill?.alternateHosts || []),
-        res.endpoints?.lan_ip,
-        res.endpoints?.tailscale_ip,
-        res.endpoints?.wireguard_ip,
-        res.endpoints?.public_host,
-        ...(res.endpoints?.lan_ips || []),
-      ]);
-      saveAndConnect({
+      const primary = parseEndpointSpec(targetHost, targetPort, targetTls) || {
         host: targetHost.trim(),
         port: targetPort,
         useTls: targetTls,
-        networkPreference: targetMode,
+        mode: targetMode,
+      };
+      const allAlts = [...(extraAlts || []), ...(qrPrefill?.alternateHosts || [])];
+      const candidates = collectEndpointsList(primary, allAlts);
+      const { response: res, endpoint } = await confirmPairingWithFailover(
+        candidates,
+        targetPin,
+        deviceName.trim() || 'Smartphone'
+      );
+      const primarySpec = formatEndpointSpec(endpoint);
+      const alternateHosts = mergeCandidateHosts(
+        primarySpec,
+        [
+          ...allAlts,
+          formatEndpointSpec(primary),
+          ...endpointsFromAgentInfo(res.endpoints, endpoint.port, endpoint.useTls),
+        ],
+        endpoint.port,
+        endpoint.useTls
+      );
+      saveAndConnect({
+        host: endpoint.host,
+        port: endpoint.port,
+        useTls: endpoint.useTls,
+        networkPreference: endpoint.mode || targetMode,
         token: res.token,
         tokenId: res.token_id,
         deviceName: res.device_name,
@@ -156,7 +170,7 @@ export const PairingPage: React.FC = () => {
     if (nextPin) setPin(nextPin);
 
     if (nextHost && /^\d{6}$/.test(nextPin)) {
-      await performPair(nextHost, nextPort, nextTls, nextPin, nextMode);
+      await performPair(nextHost, nextPort, nextTls, nextPin, nextMode, data.alternateHosts);
     } else if (nextHost) {
       setChecking(true);
       fetchDiagnostics(nextHost, nextPort, nextTls)
@@ -309,7 +323,7 @@ export const PairingPage: React.FC = () => {
           onChange={setMode}
           options={[
             { id: 'local', label: 'Local Wi-Fi', icon: <Wifi className="h-3.5 w-3.5" /> },
-            { id: 'remote', label: 'Tailscale / WG', icon: <Shield className="h-3.5 w-3.5" /> },
+            { id: 'remote', label: 'Remote / 4G-5G', icon: <Shield className="h-3.5 w-3.5" /> },
           ]}
         />
 
@@ -318,13 +332,26 @@ export const PairingPage: React.FC = () => {
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-2">
                 <label className="ios-section-label mb-1.5 block">
-                  {mode === 'local' ? 'Laptop IP' : 'Tailscale / VPN Host'}
+                  {mode === 'local' ? 'Laptop IP' : 'Remote URL / Tailscale Host'}
                 </label>
                 <input
                   type="text"
                   value={host}
-                  onChange={(e) => setHost(e.target.value)}
-                  placeholder={mode === 'local' ? '192.168.1.42' : '100.88.12.34'}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (/^https?:\/\//i.test(val.trim())) {
+                      const parsed = parseEndpointSpec(val.trim(), Number(port) || 8765, useTls);
+                      if (parsed) {
+                        setHost(parsed.host);
+                        setPort(String(parsed.port));
+                        setUseTls(parsed.useTls);
+                        setMode(parsed.mode || 'remote');
+                        return;
+                      }
+                    }
+                    setHost(val);
+                  }}
+                  placeholder={mode === 'local' ? '192.168.1.42' : 'xxx.trycloudflare.com'}
                   className="font-mono-num min-h-[44px] w-full rounded-[12px] border border-white/[0.06] bg-[#262629] px-3.5 text-[15px] text-white outline-none placeholder:text-white/30 focus:border-[#0A84FF] focus:ring-2 focus:ring-[#0A84FF]/35"
                   required
                 />

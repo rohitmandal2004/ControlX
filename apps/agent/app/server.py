@@ -26,6 +26,7 @@ from app.controllers.system_controller import SystemController
 from app.security.manager import SecurityManager
 from app.streaming.webrtc import ScreenStreamManager
 from app.system.network import DiscoveryService
+from app.system.tunnel import RemoteTunnelManager
 from app.utils.config import AgentSettings
 from app.utils.logging_setup import setup_logging
 from app.websocket.manager import WebSocketManager
@@ -96,23 +97,37 @@ def create_app(settings: AgentSettings | None = None) -> FastAPI:
         presentation_ctrl=presentation_ctrl,
         stream_mgr=stream_mgr,
     )
+    use_tls = bool(cfg.tls_cert_path and cfg.tls_key_path)
+    tunnel_mgr = RemoteTunnelManager(
+        data_dir=cfg.data_dir,
+        local_port=cfg.port,
+        use_tls=use_tls,
+        static_public_url=cfg.public_url,
+    )
     discovery = DiscoveryService(
         hostname=socket.gethostname(),
         port=cfg.port,
         discovery_port=cfg.discovery_port,
         enable_mdns=cfg.enable_mdns,
         enable_udp=cfg.enable_udp_discovery,
+        extra_info_provider=lambda: {
+            "public_url": tunnel_mgr.get_public_url(),
+            "use_tls": use_tls,
+        },
     )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.loop = asyncio.get_running_loop()
         await discovery.start()
+        if cfg.auto_tunnel:
+            tunnel_mgr.start_async()
         pin, ttl = security.get_active_pin()
         logger.info("ControlX Agent v%s ready on %s:%d | Pairing PIN: %s (TTL %ds)", __version__, cfg.host, cfg.port, pin, ttl)
         try:
             yield
         finally:
+            tunnel_mgr.stop()
             await ws_manager.emergency_disconnect_all(revoke_all=False, lock_workstation=False)
             await stream_mgr.stop_all()
             await discovery.stop()
@@ -142,6 +157,7 @@ def create_app(settings: AgentSettings | None = None) -> FastAPI:
     app.state.presentation_ctrl = presentation_ctrl
     app.state.stream_mgr = stream_mgr
     app.state.ws_manager = ws_manager
+    app.state.tunnel_mgr = tunnel_mgr
     app.state.discovery = discovery
 
     app.include_router(api_router)

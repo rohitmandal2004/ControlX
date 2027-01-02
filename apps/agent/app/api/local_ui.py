@@ -53,36 +53,74 @@ def build_pairing_payload(request: Request, network: str = "lan") -> dict[str, A
     settings = request.app.state.settings
     net = detect_network_interfaces()
     pin, ttl = request.app.state.security.get_active_pin()
-    use_tls = bool(settings.tls_cert_path and settings.tls_key_path)
-    scheme = "https" if use_tls else "http"
+    local_tls = bool(settings.tls_cert_path and settings.tls_key_path)
+    local_scheme = "https" if local_tls else "http"
+
+    tunnel_mgr = getattr(request.app.state, "tunnel_mgr", None)
+    public_url = tunnel_mgr.get_public_url() if tunnel_mgr else None
+    tunnel_status = tunnel_mgr.status_dict() if tunnel_mgr else {
+        "status": "stopped",
+        "public_url": None,
+        "error": None,
+        "provider": "cloudflare",
+        "binary_installed": False,
+    }
 
     lan_ip = net.get("primary_lan_ip")
     ts_ip = net.get("primary_tailscale_ip")
     wg_ip = net.get("primary_wireguard_ip")
 
-    if network == "tailscale" and ts_ip:
+    if network == "tunnel" and public_url:
+        parsed = urllib.parse.urlparse(public_url)
+        target_scheme = parsed.scheme or "https"
+        target_tls = target_scheme == "https"
+        target_host = parsed.hostname or ""
+        target_port = parsed.port or (443 if target_tls else 80)
+        active_net = "tunnel"
+        base_url = public_url.rstrip("/")
+        qr_mode_param = "remote"
+    elif network == "tailscale" and ts_ip:
+        target_scheme = local_scheme
+        target_tls = local_tls
         target_host = ts_ip
+        target_port = settings.port
         active_net = "tailscale"
+        base_url = f"{target_scheme}://{target_host}:{target_port}"
+        qr_mode_param = "remote"
     elif network == "wireguard" and wg_ip:
+        target_scheme = local_scheme
+        target_tls = local_tls
         target_host = wg_ip
+        target_port = settings.port
         active_net = "wireguard"
+        base_url = f"{target_scheme}://{target_host}:{target_port}"
+        qr_mode_param = "remote"
     else:
+        target_scheme = local_scheme
+        target_tls = local_tls
         target_host = lan_ip or ts_ip or wg_ip or "127.0.0.1"
+        target_port = settings.port
         active_net = "lan"
+        base_url = f"{target_scheme}://{target_host}:{target_port}"
+        qr_mode_param = "local"
 
-    base_url = f"{scheme}://{target_host}:{settings.port}"
     query_params: dict[str, str] = {
         "host": target_host,
-        "port": str(settings.port),
+        "port": str(target_port),
         "pin": pin,
-        "tls": "1" if use_tls else "0",
-        "mode": "remote" if active_net in ("tailscale", "wireguard") else "local",
+        "tls": "1" if target_tls else "0",
+        "mode": qr_mode_param,
     }
-    remote_fallback = ts_ip or wg_ip
-    if remote_fallback and remote_fallback != target_host:
-        query_params["remote"] = remote_fallback
-    if lan_ip and lan_ip != target_host:
-        query_params["lan"] = lan_ip
+    if active_net == "tunnel":
+        if lan_ip:
+            query_params["lan"] = f"{local_scheme}://{lan_ip}:{settings.port}"
+    else:
+        remote_fallback = public_url or ts_ip or wg_ip
+        if remote_fallback and remote_fallback != target_host:
+            query_params["remote"] = remote_fallback
+        if lan_ip and lan_ip != target_host:
+            query_params["lan"] = f"{local_scheme}://{lan_ip}:{settings.port}"
+
     query = urllib.parse.urlencode(query_params)
     qr_url = f"{base_url}/?{query}"
     apk_url = f"{base_url}/download/ControlX.apk"
@@ -94,12 +132,14 @@ def build_pairing_payload(request: Request, network: str = "lan") -> dict[str, A
     return {
         "hostname": socket.gethostname(),
         "version": __version__,
-        "port": settings.port,
-        "use_tls": use_tls,
+        "port": target_port,
+        "use_tls": target_tls,
         "active_network": active_net,
         "lan_ip": lan_ip,
         "tailscale_ip": ts_ip,
         "wireguard_ip": wg_ip,
+        "public_url": public_url,
+        "tunnel": tunnel_status,
         "base_url": base_url,
         "qr_url": qr_url,
         "qr_svg": render_qr_svg(qr_url),
@@ -118,6 +158,24 @@ def build_pairing_payload(request: Request, network: str = "lan") -> dict[str, A
 async def get_local_pairing_qr(request: Request, network: str = "lan") -> dict[str, Any]:
     _require_local_client(request)
     return build_pairing_payload(request, network=network)
+
+
+@local_ui_router.post("/api/v1/local/tunnel/start")
+async def local_tunnel_start(request: Request) -> dict[str, Any]:
+    _require_local_client(request)
+    return request.app.state.tunnel_mgr.start_async()
+
+
+@local_ui_router.post("/api/v1/local/tunnel/stop")
+async def local_tunnel_stop(request: Request) -> dict[str, Any]:
+    _require_local_client(request)
+    return request.app.state.tunnel_mgr.stop()
+
+
+@local_ui_router.get("/api/v1/local/tunnel/status")
+async def local_tunnel_status(request: Request) -> dict[str, Any]:
+    _require_local_client(request)
+    return request.app.state.tunnel_mgr.status_dict()
 
 
 @local_ui_router.delete("/api/v1/local/devices/{token_id}")
@@ -345,6 +403,7 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
 
         <div class="tabs" id="netTabs" style="display:none">
           <button class="tab active" data-net="lan" onclick="switchNet('lan')">Same Wi-Fi</button>
+          <button class="tab" data-net="tunnel" id="tunnelTab" onclick="switchNet('tunnel')" style="display:none">Mobile Data (4G/5G)</button>
           <button class="tab" data-net="tailscale" id="tsTab" onclick="switchNet('tailscale')" style="display:none"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-2px;margin-right:4px;" aria-hidden="true"><circle cx="5" cy="5" r="2.2" opacity="0.35"/><circle cx="12" cy="5" r="2.2" opacity="0.35"/><circle cx="19" cy="5" r="2.2" opacity="0.35"/><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/><circle cx="5" cy="19" r="2.2" opacity="0.35"/><circle cx="12" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2" opacity="0.35"/></svg>Tailscale</button>
           <button class="tab" data-net="wireguard" id="wgTab" onclick="switchNet('wireguard')" style="display:none">WireGuard</button>
         </div>
@@ -397,13 +456,25 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
             </div>
           </div>
 
+          <div style="margin-bottom:14px;padding:13px 14px;border-radius:14px;background:rgba(10,132,255,0.10);border:1px solid rgba(10,132,255,0.28);">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+              <div>
+                <div style="font-size:13.5px;font-weight:700;color:#fff;">Mobile Data (4G/5G) Access</div>
+                <div id="tunnelStatusText" style="font-size:12px;color:rgba(235,235,245,0.68);margin-top:2px;">Turn on if your phone is on mobile data instead of this Wi-Fi.</div>
+              </div>
+              <input type="checkbox" class="ios-toggle" id="tunnelChk" onchange="toggleTunnel(this.checked)" />
+            </div>
+            <div id="tunnelUrlText" style="display:none;margin-top:8px;font-size:11px;font-family:ui-monospace,Consolas,monospace;color:#64D2FF;word-break:break-all;"></div>
+          </div>
+
           <details class="help">
             <summary>Phone can't connect? Tap here for help</summary>
             <div style="margin-top:8px;">
               1. Same Wi-Fi: confirm both devices are on the same router.<br/>
-              2. <strong>Different networks (4G/5G or another Wi-Fi):</strong> install free <strong>Tailscale</strong> on both your laptop and phone — Click-It saves both your Wi-Fi and Tailscale routes and switches automatically.<br/>
-              3. If Windows blocked it, re-run <strong>Click-It Setup</strong> and click <strong>Yes</strong> on the Firewall prompt.<br/>
-              4. iPhone / iPad users: scan the <strong>2. Connect Phone</strong> QR with Camera to open in Safari, then tap Share &rarr; Add to Home Screen.
+              2. <strong>Phone on mobile data (4G/5G)?</strong> Turn on <strong>Mobile Data (4G/5G) Access</strong> above and scan the updated QR code — it creates an encrypted HTTPS tunnel automatically.<br/>
+              3. Or install free <strong>Tailscale</strong> on both laptop and phone — Click-It saves both routes and switches automatically.<br/>
+              4. If Windows blocked it, re-run <strong>Click-It Setup</strong> and click <strong>Yes</strong> on the Firewall prompt.<br/>
+              5. iPhone / iPad users: scan the <strong>2. Connect Phone</strong> QR with Camera to open in Safari, then tap Share &rarr; Add to Home Screen.
             </div>
           </details>
 
@@ -426,9 +497,11 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
     let currentNet = 'lan';
     let qrMode = 'pair';
     let lastQrKey = '';
+    let autoSwitchedToTunnel = false;
 
     function switchNet(net) {
       currentNet = net;
+      lastQrKey = '';
       document.querySelectorAll('.tab').forEach(function (t) {
         t.classList.toggle('active', t.dataset.net === net);
       });
@@ -456,10 +529,54 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
         document.getElementById('pinTtl').textContent = 'Refreshes in ' + d.expires_in_seconds + 's';
         document.getElementById('startupChk').checked = Boolean(d.startup_enabled);
 
-        var hasRemote = Boolean(d.tailscale_ip || d.wireguard_ip);
+        var tInfo = d.tunnel || { status: 'stopped', public_url: null, error: null };
+        var tChk = document.getElementById('tunnelChk');
+        var tTxt = document.getElementById('tunnelStatusText');
+        var tUrl = document.getElementById('tunnelUrlText');
+        var tActive = tInfo.status === 'downloading' || tInfo.status === 'starting' || tInfo.status === 'running';
+        if (tChk) {
+          tChk.checked = tActive;
+          tChk.disabled = (tInfo.provider === 'custom');
+        }
+        if (tTxt) {
+          if (tInfo.status === 'downloading') {
+            tTxt.textContent = 'Downloading Cloudflare tunnel helper (one-time)...';
+          } else if (tInfo.status === 'starting') {
+            tTxt.textContent = 'Setting up encrypted tunnel...';
+          } else if (tInfo.status === 'running' && d.public_url) {
+            tTxt.textContent = 'Active — scan QR from 4G/5G or Wi-Fi';
+            if (!autoSwitchedToTunnel && currentNet === 'lan') {
+              autoSwitchedToTunnel = true;
+              switchNet('tunnel');
+              return;
+            }
+          } else if (tInfo.status === 'error') {
+            tTxt.textContent = 'Tunnel error: ' + (tInfo.error || 'Could not start.');
+          } else {
+            tTxt.textContent = 'Turn on if your phone is on mobile data instead of this Wi-Fi.';
+          }
+        }
+        if (tUrl) {
+          if (d.public_url) {
+            tUrl.style.display = '';
+            tUrl.textContent = d.public_url;
+          } else {
+            tUrl.style.display = 'none';
+            tUrl.textContent = '';
+          }
+        }
+
+        var hasRemote = Boolean(d.public_url || d.tailscale_ip || d.wireguard_ip);
         document.getElementById('netTabs').style.display = hasRemote ? '' : 'none';
+        document.getElementById('tunnelTab').style.display = d.public_url ? '' : 'none';
         document.getElementById('tsTab').style.display = d.tailscale_ip ? '' : 'none';
         document.getElementById('wgTab').style.display = d.wireguard_ip ? '' : 'none';
+        if (currentNet === 'tunnel' && !d.public_url) {
+          currentNet = 'lan';
+          document.querySelectorAll('.tab').forEach(function (t) {
+            t.classList.toggle('active', t.dataset.net === 'lan');
+          });
+        }
 
         document.getElementById('stepBar').style.display = d.apk_available ? '' : 'none';
         if (!d.apk_available) qrMode = 'pair';
@@ -525,6 +642,21 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
 
     async function rotatePin() {
       await fetch('/api/v1/local/pairing-pin/rotate', { method: 'POST' });
+      lastQrKey = '';
+      refresh();
+    }
+
+    async function toggleTunnel(enabled) {
+      if (enabled) {
+        autoSwitchedToTunnel = false;
+        await fetch('/api/v1/local/tunnel/start', { method: 'POST' });
+      } else {
+        autoSwitchedToTunnel = false;
+        await fetch('/api/v1/local/tunnel/stop', { method: 'POST' });
+        if (currentNet === 'tunnel') {
+          currentNet = 'lan';
+        }
+      }
       lastQrKey = '';
       refresh();
     }

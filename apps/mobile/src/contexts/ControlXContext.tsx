@@ -3,7 +3,9 @@ import { CommandType, DevicePermissions, SystemTelemetry } from '../../../../sha
 import {
   ConnectionState,
   ControlXClient,
+  endpointsFromAgentInfo,
   fetchDiagnostics,
+  formatEndpointSpec,
   mergeCandidateHosts,
   SessionReadyData,
   StoredConnectionConfig,
@@ -107,11 +109,13 @@ interface ControlXContextValue {
   session: SessionReadyData | null;
   telemetry: SystemTelemetry | null;
   lastError: string | null;
+  authRejected: boolean;
   clearError: () => void;
   liveLaptopClipboard: string | null;
   touchpadPrefs: TouchpadPreferences;
   updateTouchpadPrefs: (patch: Partial<TouchpadPreferences>) => void;
   saveAndConnect: (cfg: StoredConnectionConfig) => void;
+  reconnect: () => void;
   switchLaptop: (id: string) => void;
   removeSavedLaptop: (id: string) => void;
   addBackupHost: (host: string) => void;
@@ -216,6 +220,7 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [session, setSession] = useState<SessionReadyData | null>(null);
   const [telemetry, setTelemetry] = useState<SystemTelemetry | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
+  const [authRejected, setAuthRejected] = useState(false);
   const [liveLaptopClipboard, setLiveLaptopClipboard] = useState<string | null>(null);
   const [touchpadPrefs, setTouchpadPrefs] = useState<TouchpadPreferences>(() => loadPrefs());
 
@@ -239,6 +244,7 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     client.onSessionReady = (ready) => {
       setSession(ready);
       setLastError(null);
+      setAuthRejected(false);
       client
         .sendCommand<SystemTelemetry>('system.info', {})
         .then((t) => {
@@ -251,21 +257,41 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         })
         .catch(() => {});
 
-      // Harvest all active laptop interfaces (LAN + Tailscale + WireGuard) for seamless cross-network failover
+      // Harvest all active laptop interfaces (LAN + Tunnel + Tailscale + WireGuard) for cross-network failover
       const current = loadStoredConfig();
       if (current) {
         fetchDiagnostics(current.host, current.port, current.useTls)
           .then((diag) => {
             const extras = [
-              diag.interfaces.primary_lan_ip,
-              diag.interfaces.primary_tailscale_ip,
-              diag.interfaces.primary_wireguard_ip,
-              ...(diag.interfaces.lan_ips || []),
+              diag.interfaces.public_url,
+              ...endpointsFromAgentInfo(
+                {
+                  lan_ip: diag.interfaces.primary_lan_ip,
+                  tailscale_ip: diag.interfaces.primary_tailscale_ip,
+                  wireguard_ip: diag.interfaces.primary_wireguard_ip,
+                  lan_ips: diag.interfaces.lan_ips,
+                  public_url: diag.interfaces.public_url,
+                  port: diag.port,
+                  use_tls: current.useTls,
+                },
+                diag.port,
+                current.useTls
+              ),
             ];
             const discoveredMac = diag.interfaces.mac_address || null;
             setConnectionConfig((prev) => {
               if (!prev) return prev;
-              const merged = mergeCandidateHosts(prev.host, [...(prev.alternateHosts || []), ...extras]);
+              const primarySpec = formatEndpointSpec({
+                host: prev.host,
+                port: prev.port,
+                useTls: prev.useTls,
+              });
+              const merged = mergeCandidateHosts(
+                primarySpec,
+                [...(prev.alternateHosts || []), ...extras],
+                prev.port,
+                prev.useTls
+              );
               const nextMac = discoveredMac || prev.macAddress || null;
               if (
                 JSON.stringify(merged) === JSON.stringify(prev.alternateHosts || []) &&
@@ -298,16 +324,22 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     };
     client.onError = (msg) => setLastError(msg);
-    client.onHostRediscovered = (newHost, newPort, alternates) => {
+    client.onAuthRejected = (msg) => {
+      setAuthRejected(true);
+      setLastError(msg);
+    };
+    client.onHostRediscovered = (newHost, newPort, newUseTls, alternates) => {
       setConnectionConfig((prev) => {
         if (!prev) return prev;
         const updated = {
           ...prev,
           host: newHost,
           port: newPort,
+          useTls: newUseTls,
           alternateHosts: alternates ?? prev.alternateHosts,
         };
         localStorage.setItem(STORAGE_CONN_KEY, JSON.stringify(updated));
+        setSavedLaptops((list) => persistSavedLaptop(list, updated));
         return updated;
       });
     };
@@ -387,8 +419,15 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setSavedLaptops((prev) => persistSavedLaptop(prev, cfg));
     setQrPrefill(null);
     setLastError(null);
+    setAuthRejected(false);
     clientRef.current!.connect(cfg);
     setScreen('dashboard');
+  }, []);
+
+  const reconnect = useCallback(() => {
+    setLastError(null);
+    setAuthRejected(false);
+    clientRef.current!.reconnectNow();
   }, []);
 
   const switchLaptop = useCallback((id: string) => {
@@ -400,6 +439,7 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setSession(null);
       setTelemetry(null);
       setLastError(null);
+      setAuthRejected(false);
       clientRef.current!.connect(target.config);
       setScreen('dashboard');
       return persistSavedLaptop(prev, target.config, target.os);
@@ -453,6 +493,7 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setConnectionConfig(null);
     setSession(null);
     setTelemetry(null);
+    setAuthRejected(false);
     setScreen('pair');
   }, []);
 
@@ -492,11 +533,13 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       session,
       telemetry,
       lastError,
+      authRejected,
       clearError: () => setLastError(null),
       liveLaptopClipboard,
       touchpadPrefs,
       updateTouchpadPrefs,
       saveAndConnect,
+      reconnect,
       switchLaptop,
       removeSavedLaptop,
       addBackupHost,
@@ -521,10 +564,12 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       session,
       telemetry,
       lastError,
+      authRejected,
       liveLaptopClipboard,
       touchpadPrefs,
       updateTouchpadPrefs,
       saveAndConnect,
+      reconnect,
       switchLaptop,
       removeSavedLaptop,
       addBackupHost,

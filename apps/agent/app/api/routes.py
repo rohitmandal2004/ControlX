@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import re
 import socket
+import sys
 import time
 import urllib.parse
 from pathlib import Path
@@ -140,10 +141,32 @@ async def health(request: Request) -> dict[str, Any]:
     }
 
 
+def _build_endpoints(request: Request) -> dict[str, Any]:
+    net = detect_network_interfaces()
+    settings = request.app.state.settings
+    tunnel_mgr = getattr(request.app.state, "tunnel_mgr", None)
+    public_url = tunnel_mgr.get_public_url() if tunnel_mgr else None
+    public_host = os.getenv("CONTROLX_PUBLIC_HOST", "").strip() or None
+    use_tls = bool(settings.tls_cert_path and settings.tls_key_path)
+    return {
+        "lan_ip": net.get("primary_lan_ip"),
+        "tailscale_ip": net.get("primary_tailscale_ip"),
+        "wireguard_ip": net.get("primary_wireguard_ip"),
+        "lan_ips": net.get("lan_ips", []),
+        "public_url": public_url,
+        "public_host": public_host,
+        "port": settings.port,
+        "use_tls": use_tls,
+    }
+
+
 @router.get("/diagnostics")
 async def diagnostics(request: Request) -> dict[str, Any]:
     net = detect_network_interfaces()
     discovery = request.app.state.discovery
+    tunnel_mgr = getattr(request.app.state, "tunnel_mgr", None)
+    tunnel_status = tunnel_mgr.status_dict() if tunnel_mgr else None
+    net["public_url"] = tunnel_mgr.get_public_url() if tunnel_mgr else None
     client_ip = request.client.host if request.client else "unknown"
     return {
         "hostname": socket.gethostname(),
@@ -152,11 +175,23 @@ async def diagnostics(request: Request) -> dict[str, Any]:
         "client_ip": client_ip,
         "client_network_mode": classify_ip(client_ip),
         "interfaces": net,
+        "tunnel": tunnel_status,
         "mdns_active": discovery.mdns_active,
         "udp_discovery_active": discovery.udp_active,
         "webrtc_available": request.app.state.stream_mgr.available,
         "active_sessions": request.app.state.ws_manager.active_session_count(),
         "startup_enabled": is_startup_enabled(),
+    }
+
+
+@router.get("/auth/verify")
+async def auth_verify(request: Request, auth: StoredDevice = Depends(require_auth)) -> dict[str, Any]:
+    return {
+        "valid": True,
+        "token_id": auth.token_id,
+        "device_name": auth.device_name,
+        "laptop_name": socket.gethostname(),
+        "endpoints": _build_endpoints(request),
     }
 
 
@@ -207,8 +242,6 @@ async def pair_confirm(body: PairConfirmRequest, request: Request) -> dict[str, 
         raise HTTPException(status_code=status_code, detail=code)
 
     device: StoredDevice = result  # type: ignore[assignment]
-    net = detect_network_interfaces()
-    public_host = os.getenv("CONTROLX_PUBLIC_HOST", "").strip() or None
     return {
         "token": token,
         "token_id": device.token_id,
@@ -217,13 +250,7 @@ async def pair_confirm(body: PairConfirmRequest, request: Request) -> dict[str, 
         "permissions": device.permissions.model_dump(),
         "laptop_name": socket.gethostname(),
         "network_mode": classify_ip(client_ip),
-        "endpoints": {
-            "lan_ip": net.get("primary_lan_ip"),
-            "tailscale_ip": net.get("primary_tailscale_ip"),
-            "wireguard_ip": net.get("primary_wireguard_ip"),
-            "lan_ips": net.get("lan_ips", []),
-            "public_host": public_host,
-        },
+        "endpoints": _build_endpoints(request),
     }
 
 

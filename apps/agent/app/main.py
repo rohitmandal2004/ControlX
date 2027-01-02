@@ -62,6 +62,8 @@ def main() -> None:
         "log_level": settings.log_level.lower(),
         "ssl_certfile": settings.tls_cert_path,
         "ssl_keyfile": settings.tls_key_path,
+        "ws_ping_interval": 15.0,
+        "ws_ping_timeout": 15.0,
     }
     if windowed or getattr(sys, "frozen", False):
         # Avoid Uvicorn default TTY formatter calling isatty() on None / devnull in windowed builds

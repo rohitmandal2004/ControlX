@@ -11,6 +11,24 @@ import { discoverLaptopsOnLan, hasNativeAndroidBridge, nativeDownloadFile } from
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting';
 
+export interface ConnectionEndpoint {
+  host: string;
+  port: number;
+  useTls: boolean;
+  mode?: 'local' | 'remote';
+}
+
+export interface AgentEndpointsInfo {
+  lan_ip?: string | null;
+  tailscale_ip?: string | null;
+  wireguard_ip?: string | null;
+  lan_ips?: string[];
+  public_url?: string | null;
+  public_host?: string | null;
+  port?: number;
+  use_tls?: boolean;
+}
+
 export interface StoredConnectionConfig {
   host: string;
   port: number;
@@ -24,19 +42,152 @@ export interface StoredConnectionConfig {
   macAddress?: string | null;
 }
 
+export function isPrivateLanHost(host: string): boolean {
+  const clean = host.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (!clean) return false;
+  if (clean === 'localhost' || clean === '127.0.0.1' || clean.endsWith('.local')) return true;
+  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(clean)) return true;
+  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(clean)) return true;
+  const m172 = clean.match(/^172\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/);
+  if (m172) {
+    const second = Number(m172[1]);
+    if (second >= 16 && second <= 31) return true;
+  }
+  return false;
+}
+
+export function formatEndpointSpec(ep: ConnectionEndpoint): string {
+  const cleanHost = ep.host.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  const scheme = ep.useTls ? 'https' : 'http';
+  const defaultPort = ep.useTls ? 443 : 80;
+  return ep.port === defaultPort ? `${scheme}://${cleanHost}` : `${scheme}://${cleanHost}:${ep.port}`;
+}
+
+export function parseEndpointSpec(
+  raw: string,
+  fallbackPort = 8765,
+  fallbackTls = false
+): ConnectionEndpoint | null {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return null;
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      const host = parsed.hostname.trim();
+      if (!host) return null;
+      const useTls = parsed.protocol === 'https:';
+      const port = parsed.port ? Number(parsed.port) : useTls ? 443 : 80;
+      return {
+        host,
+        port: Number.isFinite(port) && port > 0 ? port : fallbackPort,
+        useTls,
+        mode: isPrivateLanHost(host) ? 'local' : 'remote',
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  const noSlash = trimmed.replace(/\/+$/, '');
+  const hostPortMatch = noSlash.match(/^([^:/\s]+):(\d{2,5})$/);
+  if (hostPortMatch) {
+    const host = hostPortMatch[1].trim();
+    const port = Number(hostPortMatch[2]);
+    if (!host || !Number.isFinite(port) || port <= 0) return null;
+    return {
+      host,
+      port,
+      useTls: port === 443 ? true : fallbackTls,
+      mode: isPrivateLanHost(host) ? 'local' : 'remote',
+    };
+  }
+
+  if (noSlash === '127.0.0.1' || noSlash === 'localhost') {
+    return null;
+  }
+
+  return {
+    host: noSlash,
+    port: fallbackPort,
+    useTls: fallbackTls,
+    mode: isPrivateLanHost(noSlash) ? 'local' : 'remote',
+  };
+}
+
+function endpointKey(ep: ConnectionEndpoint): string {
+  return `${ep.useTls ? 's' : 'p'}://${ep.host.toLowerCase()}:${ep.port}`;
+}
+
 export function mergeCandidateHosts(
   primary: string,
-  extras: Array<string | null | undefined> = []
+  extras: Array<string | null | undefined> = [],
+  primaryPort = 8765,
+  primaryTls = false
 ): string[] {
   const seen = new Set<string>();
-  const cleanPrimary = primary.trim();
-  if (cleanPrimary) seen.add(cleanPrimary);
+  const primaryEp = parseEndpointSpec(primary, primaryPort, primaryTls);
+  if (primaryEp) {
+    seen.add(endpointKey(primaryEp));
+  } else if (primary.trim()) {
+    seen.add(primary.trim().toLowerCase());
+  }
+
   const out: string[] = [];
   for (const raw of extras) {
-    const h = (raw || '').trim();
-    if (!h || h === '127.0.0.1' || h === 'localhost' || seen.has(h)) continue;
-    seen.add(h);
-    out.push(h);
+    const val = (raw || '').trim();
+    if (!val || val === '127.0.0.1' || val === 'localhost') continue;
+    const ep = parseEndpointSpec(val, primaryPort, primaryTls);
+    if (!ep || ep.host === '127.0.0.1' || ep.host === 'localhost') continue;
+    const key = endpointKey(ep);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(/^https?:\/\//i.test(val) || /:\d{2,5}$/.test(val) ? formatEndpointSpec(ep) : ep.host);
+  }
+  return out;
+}
+
+export function collectEndpointsList(
+  primary: ConnectionEndpoint,
+  extras: Array<string | null | undefined> = []
+): ConnectionEndpoint[] {
+  const seen = new Set<string>();
+  const out: ConnectionEndpoint[] = [];
+
+  const push = (ep: ConnectionEndpoint | null) => {
+    if (!ep || !ep.host || ep.host === '127.0.0.1' || ep.host === 'localhost') return;
+    const key = endpointKey(ep);
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(ep);
+  };
+
+  push(primary);
+  for (const raw of extras) {
+    if (!raw) continue;
+    push(parseEndpointSpec(raw, primary.port, primary.useTls));
+  }
+  return out;
+}
+
+export function endpointsFromAgentInfo(
+  info: AgentEndpointsInfo | undefined,
+  fallbackPort = 8765,
+  fallbackTls = false
+): string[] {
+  if (!info) return [];
+  const port = info.port || fallbackPort;
+  const tls = info.use_tls ?? fallbackTls;
+  const out: string[] = [];
+  if (info.public_url) out.push(info.public_url);
+  if (info.public_host) {
+    out.push(/^https?:\/\//i.test(info.public_host) ? info.public_host : `https://${info.public_host}`);
+  }
+  if (info.lan_ip) out.push(formatEndpointSpec({ host: info.lan_ip, port, useTls: tls }));
+  if (info.tailscale_ip) out.push(formatEndpointSpec({ host: info.tailscale_ip, port, useTls: tls }));
+  if (info.wireguard_ip) out.push(formatEndpointSpec({ host: info.wireguard_ip, port, useTls: tls }));
+  for (const ip of info.lan_ips || []) {
+    if (ip) out.push(formatEndpointSpec({ host: ip, port, useTls: tls }));
   }
   return out;
 }
@@ -54,9 +205,17 @@ export interface AgentDiagnostics {
     primary_lan_ip: string | null;
     primary_tailscale_ip: string | null;
     primary_wireguard_ip: string | null;
+    public_url?: string | null;
     mac_address?: string | null;
     remote_ready: boolean;
   };
+  tunnel?: {
+    status: string;
+    public_url?: string | null;
+    error?: string | null;
+    provider?: string;
+    binary_installed?: boolean;
+  } | null;
   mdns_active: boolean;
   udp_discovery_active: boolean;
   webrtc_available: boolean;
@@ -73,6 +232,17 @@ export interface SessionReadyData {
   webrtc_available: boolean;
 }
 
+export interface ConfirmPairingResult {
+  token: string;
+  token_id: string;
+  device_name: string;
+  expires_at: string;
+  permissions: DevicePermissions;
+  laptop_name: string;
+  network_mode: 'local' | 'tailscale' | 'wireguard' | 'remote';
+  endpoints?: AgentEndpointsInfo;
+}
+
 function generateRequestId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -81,15 +251,122 @@ function generateRequestId(): string {
 }
 
 export function buildHttpBase(host: string, port: number, useTls: boolean): string {
-  const cleanHost = host.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  const ep = parseEndpointSpec(host, port, useTls);
+  if (ep) {
+    const defaultPort = ep.useTls ? 443 : 80;
+    const proto = ep.useTls ? 'https' : 'http';
+    return ep.port === defaultPort ? `${proto}://${ep.host}` : `${proto}://${ep.host}:${ep.port}`;
+  }
+  const cleanHost = host.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
   const proto = useTls ? 'https' : 'http';
-  return `${proto}://${cleanHost}:${port}`;
+  const defaultPort = useTls ? 443 : 80;
+  return port === defaultPort ? `${proto}://${cleanHost}` : `${proto}://${cleanHost}:${port}`;
 }
 
 export function buildWsUrl(host: string, port: number, useTls: boolean, token: string): string {
-  const cleanHost = host.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
-  const proto = useTls ? 'wss' : 'ws';
-  return `${proto}://${cleanHost}:${port}/ws?token=${encodeURIComponent(token)}`;
+  const ep = parseEndpointSpec(host, port, useTls);
+  const resolvedHost = ep ? ep.host : host.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  const resolvedPort = ep ? ep.port : port;
+  const resolvedTls = ep ? ep.useTls : useTls;
+  const proto = resolvedTls ? 'wss' : 'ws';
+  const defaultPort = resolvedTls ? 443 : 80;
+  const authority = resolvedPort === defaultPort ? resolvedHost : `${resolvedHost}:${resolvedPort}`;
+  return `${proto}://${authority}/ws?token=${encodeURIComponent(token)}`;
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = 2500): Promise<Response> {
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: ctrl.signal, cache: 'no-store' });
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+export async function probeHealth(ep: ConnectionEndpoint, timeoutMs = 2200): Promise<boolean> {
+  try {
+    const res = await fetchWithTimeout(`${buildHttpBase(ep.host, ep.port, ep.useTls)}/api/v1/health`, {}, timeoutMs);
+    if (!res.ok) return false;
+    const data = await res.json().catch(() => null);
+    return Boolean(data && data.status === 'ok' && data.service === 'controlx-agent');
+  } catch {
+    return false;
+  }
+}
+
+export async function findReachableEndpoint(
+  endpoints: ConnectionEndpoint[],
+  timeoutMs = 2500
+): Promise<ConnectionEndpoint | null> {
+  if (endpoints.length === 0) return null;
+  if (endpoints.length === 1) {
+    const ok = await probeHealth(endpoints[0], timeoutMs);
+    return ok ? endpoints[0] : null;
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let remaining = endpoints.length;
+
+    for (const ep of endpoints) {
+      probeHealth(ep, timeoutMs)
+        .then((ok) => {
+          if (settled) return;
+          if (ok) {
+            settled = true;
+            resolve(ep);
+          } else {
+            remaining -= 1;
+            if (remaining <= 0) {
+              settled = true;
+              resolve(null);
+            }
+          }
+        })
+        .catch(() => {
+          if (settled) return;
+          remaining -= 1;
+          if (remaining <= 0) {
+            settled = true;
+            resolve(null);
+          }
+        });
+    }
+  });
+}
+
+export type VerifyTokenResult =
+  | { status: 'valid'; laptopName?: string; endpoints?: AgentEndpointsInfo }
+  | { status: 'unauthorized' }
+  | { status: 'unreachable' };
+
+export async function verifyStoredToken(
+  ep: ConnectionEndpoint,
+  token: string,
+  timeoutMs = 3000
+): Promise<VerifyTokenResult> {
+  try {
+    const res = await fetchWithTimeout(
+      `${buildHttpBase(ep.host, ep.port, ep.useTls)}/api/v1/auth/verify`,
+      { headers: { Authorization: `Bearer ${token}` } },
+      timeoutMs
+    );
+    if (res.status === 401 || res.status === 403) {
+      return { status: 'unauthorized' };
+    }
+    if (!res.ok) {
+      return { status: 'unreachable' };
+    }
+    const data = await res.json().catch(() => ({}));
+    return {
+      status: 'valid',
+      laptopName: typeof data.laptop_name === 'string' ? data.laptop_name : undefined,
+      endpoints: data.endpoints,
+    };
+  } catch {
+    return { status: 'unreachable' };
+  }
 }
 
 export class ControlXClient {
@@ -102,8 +379,13 @@ export class ControlXClient {
   private connectTimeoutTimer: number | null = null;
   private reconnectAttempt = 0;
   private candidateIndex = 0;
-  private activeHost: string | null = null;
+  private activeEndpoint: ConnectionEndpoint | null = null;
+  private lastWorkingEndpoint: ConnectionEndpoint | null = null;
   private manualDisconnect = false;
+  private connectEpoch = 0;
+  private lastConnectStartedAt = 0;
+  private clockOffsetMs = 0;
+  private probing = false;
 
   private pending = new Map<
     string,
@@ -115,7 +397,10 @@ export class ControlXClient {
   public onLatencyUpdate: ((latencyMs: number) => void) | null = null;
   public onServerEvent: ((event: string, data: unknown) => void) | null = null;
   public onError: ((message: string) => void) | null = null;
-  public onHostRediscovered: ((newHost: string, newPort: number, alternates?: string[]) => void) | null = null;
+  public onAuthRejected: ((message: string) => void) | null = null;
+  public onHostRediscovered:
+    | ((newHost: string, newPort: number, newUseTls: boolean, alternates?: string[]) => void)
+    | null = null;
 
   private setState(next: ConnectionState) {
     this.state = next;
@@ -126,18 +411,24 @@ export class ControlXClient {
     return this.state;
   }
 
-  private getCandidates(): string[] {
+  private getCandidateEndpoints(): ConnectionEndpoint[] {
     if (!this.config) return [];
-    const list = [this.config.host.trim(), ...(this.config.alternateHosts || [])];
-    const seen = new Set<string>();
-    const out: string[] = [];
-    for (const h of list) {
-      const clean = h.trim();
-      if (!clean || seen.has(clean)) continue;
-      seen.add(clean);
-      out.push(clean);
+    const primary: ConnectionEndpoint = {
+      host: this.config.host.trim(),
+      port: this.config.port,
+      useTls: this.config.useTls,
+      mode: this.config.networkPreference,
+    };
+    const list = collectEndpointsList(primary, this.config.alternateHosts || []);
+    if (this.lastWorkingEndpoint) {
+      const key = endpointKey(this.lastWorkingEndpoint);
+      const idx = list.findIndex((e) => endpointKey(e) === key);
+      if (idx > 0) {
+        const [found] = list.splice(idx, 1);
+        list.unshift(found);
+      }
     }
-    return out;
+    return list;
   }
 
   public updateConfig(config: StoredConnectionConfig) {
@@ -149,117 +440,253 @@ export class ControlXClient {
     this.manualDisconnect = false;
     this.reconnectAttempt = 0;
     this.candidateIndex = 0;
-    this.openSocket();
+    this.lastWorkingEndpoint = null;
+    this.reconnectNow();
+  }
+
+  public reconnectNow() {
+    if (!this.config) return;
+    this.manualDisconnect = false;
+    this.reconnectAttempt = 0;
+    this.candidateIndex = 0;
+    this.clearTimers();
+    this.connectEpoch += 1;
+    const epoch = this.connectEpoch;
+    this.setState('connecting');
+    void this.smartConnect(epoch);
   }
 
   public ensureConnected() {
     if (!this.config || this.manualDisconnect) return;
-    if (!this.ws || this.ws.readyState === WebSocket.CLOSED || this.ws.readyState === WebSocket.CLOSING) {
-      this.reconnectAttempt = 0;
-      this.candidateIndex = 0;
-      this.openSocket();
-    } else if (this.ws.readyState === WebSocket.OPEN && this.sessionId) {
+
+    const ws = this.ws;
+    if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+      if (this.probing && Date.now() - this.lastConnectStartedAt < 2500) {
+        return;
+      }
+      this.reconnectNow();
+      return;
+    }
+
+    if (ws.readyState === WebSocket.CONNECTING) {
+      // Avoid killing a brand-new handshake when visibilitychange + focus + online fire together
+      if (Date.now() - this.lastConnectStartedAt < 2500) {
+        return;
+      }
+      this.reconnectNow();
+      return;
+    }
+
+    if (ws.readyState === WebSocket.OPEN) {
+      if (!this.sessionId) {
+        if (Date.now() - this.lastConnectStartedAt > 3000) {
+          this.reconnectNow();
+        }
+        return;
+      }
+      const epoch = this.connectEpoch;
       this.sendCommand('ping', { client_time: Date.now() }, 2500).catch(() => {
-        if (!this.manualDisconnect) {
-          this.openSocket();
+        if (!this.manualDisconnect && epoch === this.connectEpoch) {
+          this.scheduleReconnect(true);
         }
       });
-    } else if (this.ws.readyState === WebSocket.CONNECTING) {
-      // Network changed mid-handshake — restart immediately so we don't wait on a dead interface
-      this.reconnectAttempt = 0;
-      this.openSocket();
     }
   }
 
   public disconnect() {
     this.manualDisconnect = true;
+    this.connectEpoch += 1;
+    this.probing = false;
     this.clearTimers();
     this.rejectAllPending('Disconnected');
-    if (this.ws) {
-      try {
-        this.ws.close(1000, 'user_disconnect');
-      } catch {
-        // ignore
-      }
-      this.ws = null;
-    }
+    this.closeCurrentSocket();
     this.sessionId = null;
     this.setState('disconnected');
   }
 
-  private openSocket() {
-    if (!this.config) return;
-    this.clearTimers();
+  private closeCurrentSocket() {
     if (this.ws) {
+      const old = this.ws;
+      this.ws = null;
       try {
-        this.ws.onclose = null;
-        this.ws.onerror = null;
-        this.ws.close();
+        old.onopen = null;
+        old.onmessage = null;
+        old.onclose = null;
+        old.onerror = null;
+        old.close(1000, 'replaced');
       } catch {
         // ignore
       }
-      this.ws = null;
+    }
+  }
+
+  private async smartConnect(epoch: number) {
+    if (this.manualDisconnect || !this.config || epoch !== this.connectEpoch) return;
+
+    this.probing = true;
+    this.lastConnectStartedAt = Date.now();
+    this.setState(this.reconnectAttempt > 0 ? 'reconnecting' : 'connecting');
+
+    const candidates = this.getCandidateEndpoints();
+    if (candidates.length === 0) {
+      this.probing = false;
+      return;
     }
 
-    const candidates = this.getCandidates();
-    if (candidates.length === 0) return;
-    const targetHost = candidates[this.candidateIndex % candidates.length];
-    this.activeHost = targetHost;
+    // 1. Race HTTP /health across all stored routes (LAN, tunnel, Tailscale) in parallel
+    const reachable = await findReachableEndpoint(candidates, 2200);
+    if (epoch !== this.connectEpoch || this.manualDisconnect || !this.config) return;
 
-    this.setState(this.reconnectAttempt > 0 ? 'reconnecting' : 'connecting');
-    const url = buildWsUrl(targetHost, this.config.port, this.config.useTls, this.config.token);
+    if (reachable) {
+      this.probing = false;
+      this.openSocket(reachable, epoch);
+      return;
+    }
+
+    // 2. No saved route answered — probe local Wi-Fi UDP discovery to heal DHCP IP changes
+    const found = await discoverLaptopsOnLan(1200);
+    if (epoch !== this.connectEpoch || this.manualDisconnect || !this.config) return;
+
+    if (found.length > 0) {
+      for (const d of found) {
+        const ep: ConnectionEndpoint | null = d.lan_ip
+          ? { host: d.lan_ip, port: d.port || this.config.port, useTls: Boolean(d.use_tls), mode: 'local' }
+          : null;
+        if (!ep) continue;
+
+        const nameMatch =
+          Boolean(d.hostname && this.config.laptopName) &&
+          d.hostname.toLowerCase() === this.config.laptopName.toLowerCase();
+
+        let matched = nameMatch;
+        let extraUrls: string[] = [];
+        if (!matched) {
+          const check = await verifyStoredToken(ep, this.config.token, 2000);
+          if (epoch !== this.connectEpoch || this.manualDisconnect || !this.config) return;
+          if (check.status === 'valid') {
+            matched = true;
+            extraUrls = endpointsFromAgentInfo(check.endpoints, ep.port, ep.useTls);
+          }
+        }
+
+        if (matched) {
+          const discoveredExtras = [
+            d.public_url,
+            d.tailscale_ip ? formatEndpointSpec({ host: d.tailscale_ip, port: ep.port, useTls: ep.useTls }) : null,
+            d.wireguard_ip ? formatEndpointSpec({ host: d.wireguard_ip, port: ep.port, useTls: ep.useTls }) : null,
+            ...(d.lan_ips || []).map((ip) => formatEndpointSpec({ host: ip, port: ep.port, useTls: ep.useTls })),
+            ...extraUrls,
+            formatEndpointSpec({ host: this.config.host, port: this.config.port, useTls: this.config.useTls }),
+            ...(this.config.alternateHosts || []),
+          ];
+          const merged = mergeCandidateHosts(
+            formatEndpointSpec(ep),
+            discoveredExtras,
+            ep.port,
+            ep.useTls
+          );
+          this.config = {
+            ...this.config,
+            host: ep.host,
+            port: ep.port,
+            useTls: ep.useTls,
+            laptopName: d.hostname || this.config.laptopName,
+            alternateHosts: merged,
+          };
+          this.lastWorkingEndpoint = ep;
+          this.onHostRediscovered?.(ep.host, ep.port, ep.useTls, merged);
+          this.probing = false;
+          this.openSocket(ep, epoch);
+          return;
+        }
+      }
+    }
+
+    // 3. Fallback: try next stored candidate via WebSocket directly (handles environments where fetch is blocked)
+    this.probing = false;
+    const target = candidates[this.candidateIndex % candidates.length];
+    this.openSocket(target, epoch);
+  }
+
+  private openSocket(endpoint: ConnectionEndpoint, epoch: number) {
+    if (!this.config || this.manualDisconnect || epoch !== this.connectEpoch) return;
+
+    this.clearTimers();
+    this.closeCurrentSocket();
+    this.activeEndpoint = endpoint;
+    this.lastConnectStartedAt = Date.now();
+
+    const url = buildWsUrl(endpoint.host, endpoint.port, endpoint.useTls, this.config.token);
 
     try {
       const ws = new WebSocket(url);
       this.ws = ws;
 
-      // Fast 3.5s handshake timeout so switching Wi-Fi <-> 4G/5G fails over immediately instead of hanging 25s
+      // Keep handshake timeout armed until session.ready arrives (not just ws.onopen)
       this.connectTimeoutTimer = window.setTimeout(() => {
-        if (this.ws === ws && ws.readyState !== WebSocket.OPEN) {
-          try {
-            ws.onclose = null;
-            ws.close();
-          } catch {
-            // ignore
-          }
-          if (this.ws === ws) {
-            this.ws = null;
-            if (!this.manualDisconnect) {
-              this.scheduleReconnect(true);
-            }
+        if (epoch !== this.connectEpoch || this.ws !== ws) return;
+        if (!this.sessionId) {
+          this.closeCurrentSocket();
+          if (!this.manualDisconnect) {
+            this.scheduleReconnect(true);
           }
         }
-      }, 3500);
+      }, 4500);
 
       ws.onopen = () => {
-        if (this.connectTimeoutTimer !== null) {
-          window.clearTimeout(this.connectTimeoutTimer);
-          this.connectTimeoutTimer = null;
-        }
+        if (epoch !== this.connectEpoch || this.ws !== ws) return;
+        // Wait for session.ready before clearing connectTimeoutTimer
       };
 
       ws.onmessage = (event) => {
+        if (epoch !== this.connectEpoch || this.ws !== ws) return;
         try {
           const msg = JSON.parse(event.data) as ServerMessage;
-          this.handleMessage(msg);
+          this.handleMessage(msg, epoch);
         } catch {
           // ignore malformed frame
         }
       };
 
       ws.onclose = (evt) => {
+        if (epoch !== this.connectEpoch || this.ws !== ws) return;
+        this.ws = null;
         if (this.connectTimeoutTimer !== null) {
           window.clearTimeout(this.connectTimeoutTimer);
           this.connectTimeoutTimer = null;
         }
         this.clearHeartbeat();
         this.rejectAllPending('Connection closed');
+        const hadSession = Boolean(this.sessionId);
         this.sessionId = null;
 
         if (evt.code === 4001 || evt.code === 4003) {
-          this.manualDisconnect = true;
-          this.setState('disconnected');
-          this.onError?.('Authentication rejected or device was revoked. Please pair again.');
+          this.handleAuthRejected();
+          return;
+        }
+
+        // On WebSocket close 1006 before session.ready, verify whether the token was revoked/expired
+        if (!hadSession && evt.code === 1006 && this.config && !this.manualDisconnect) {
+          const cfg = this.config;
+          void verifyStoredToken(endpoint, cfg.token, 2500).then((res) => {
+            if (epoch !== this.connectEpoch || this.manualDisconnect) return;
+            if (res.status === 'unauthorized') {
+              this.handleAuthRejected();
+              return;
+            }
+            if (res.status === 'valid' && res.endpoints && this.config) {
+              const extras = endpointsFromAgentInfo(res.endpoints, endpoint.port, endpoint.useTls);
+              const merged = mergeCandidateHosts(
+                formatEndpointSpec(endpoint),
+                [...(this.config.alternateHosts || []), ...extras],
+                endpoint.port,
+                endpoint.useTls
+              );
+              this.config = { ...this.config, alternateHosts: merged };
+              this.onHostRediscovered?.(endpoint.host, endpoint.port, endpoint.useTls, merged);
+            }
+            this.scheduleReconnect(false);
+          });
           return;
         }
 
@@ -271,30 +698,72 @@ export class ControlXClient {
       };
 
       ws.onerror = () => {
-        // onclose or timeout will trigger fast failover
+        // onclose or timeout handles failover
       };
     } catch {
       this.scheduleReconnect(true);
     }
   }
 
-  private handleMessage(msg: ServerMessage) {
+  private handleAuthRejected() {
+    this.manualDisconnect = true;
+    this.connectEpoch += 1;
+    this.probing = false;
+    this.clearTimers();
+    this.setState('disconnected');
+    const msg = "This phone's session expired or was removed on the laptop. Tap Scan QR to re-pair.";
+    this.onAuthRejected?.(msg);
+    this.onError?.(msg);
+  }
+
+  private handleMessage(msg: ServerMessage, epoch: number) {
+    if (typeof msg.server_time === 'number' && Number.isFinite(msg.server_time)) {
+      this.clockOffsetMs = msg.server_time - Date.now();
+    }
+
     if (msg.kind === 'event') {
       if (msg.event === 'session.ready') {
+        if (this.connectTimeoutTimer !== null) {
+          window.clearTimeout(this.connectTimeoutTimer);
+          this.connectTimeoutTimer = null;
+        }
         const ready = msg.data as SessionReadyData;
         this.sessionId = ready.session_id;
         this.reconnectAttempt = 0;
         this.candidateIndex = 0;
-        if (this.config && this.activeHost && this.activeHost !== this.config.host) {
-          const nextAlts = mergeCandidateHosts(this.activeHost, [
-            this.config.host,
-            ...(this.config.alternateHosts || []),
-          ]);
-          this.config = { ...this.config, host: this.activeHost, alternateHosts: nextAlts };
-          this.onHostRediscovered?.(this.config.host, this.config.port, nextAlts);
+        const active = this.activeEndpoint;
+        if (active) {
+          this.lastWorkingEndpoint = active;
+          if (
+            this.config &&
+            (active.host !== this.config.host ||
+              active.port !== this.config.port ||
+              active.useTls !== this.config.useTls)
+          ) {
+            const oldSpec = formatEndpointSpec({
+              host: this.config.host,
+              port: this.config.port,
+              useTls: this.config.useTls,
+            });
+            const nextAlts = mergeCandidateHosts(
+              formatEndpointSpec(active),
+              [oldSpec, ...(this.config.alternateHosts || [])],
+              active.port,
+              active.useTls
+            );
+            this.config = {
+              ...this.config,
+              host: active.host,
+              port: active.port,
+              useTls: active.useTls,
+              networkPreference: active.mode || this.config.networkPreference,
+              alternateHosts: nextAlts,
+            };
+            this.onHostRediscovered?.(active.host, active.port, active.useTls, nextAlts);
+          }
         }
         this.setState('connected');
-        this.startHeartbeat();
+        this.startHeartbeat(epoch);
         this.onSessionReady?.(ready);
       } else {
         this.onServerEvent?.(msg.event, msg.data);
@@ -336,14 +805,13 @@ export class ControlXClient {
     }
   }
 
-  private startHeartbeat() {
+  private startHeartbeat(epoch: number) {
     this.clearHeartbeat();
     const pingOnce = () => {
-      if (this.state !== 'connected') return;
+      if (this.state !== 'connected' || epoch !== this.connectEpoch) return;
       this.sendCommand('ping', { client_time: Date.now() }, 3000).catch(() => {
-        // Heartbeat failed (network likely switched) — fail over immediately
-        if (!this.manualDisconnect) {
-          this.openSocket();
+        if (!this.manualDisconnect && epoch === this.connectEpoch) {
+          this.scheduleReconnect(true);
         }
       });
     };
@@ -371,51 +839,26 @@ export class ControlXClient {
   }
 
   private scheduleReconnect(immediateFailover = false) {
+    if (this.manualDisconnect || !this.config) return;
+    this.clearTimers();
+    this.connectEpoch += 1;
+    const epoch = this.connectEpoch;
     this.reconnectAttempt += 1;
-    const candidates = this.getCandidates();
+    const candidates = this.getCandidateEndpoints();
     if (candidates.length > 1) {
       this.candidateIndex = (this.candidateIndex + 1) % candidates.length;
     }
 
-    // Fast failover across alternate hosts (LAN <-> Tailscale/Remote), then short 1s..4s polling
     const stillTryingOtherRoutes = candidates.length > 1 && this.candidateIndex !== 0;
     const delayMs =
       stillTryingOtherRoutes || immediateFailover
-        ? 350
-        : Math.min(4000, 900 + Math.min(this.reconnectAttempt, 5) * 600);
+        ? 400
+        : Math.min(5000, 1500 + Math.min(this.reconnectAttempt, 5) * 700);
 
     this.setState('reconnecting');
-    this.reconnectTimer = window.setTimeout(async () => {
-      if (this.manualDisconnect) return;
-      // Periodically probe UDP LAN discovery so switching Wi-Fi or DHCP IP changes heal automatically
-      if (this.config && (this.reconnectAttempt % 2 === 0)) {
-        const found = await discoverLaptopsOnLan(750);
-        const match = found.find(
-          (d) => d.hostname && this.config && d.hostname.toLowerCase() === this.config.laptopName.toLowerCase()
-        );
-        if (match && this.config) {
-          const discoveredHosts = [match.lan_ip, match.tailscale_ip].filter(Boolean) as string[];
-          const merged = mergeCandidateHosts(match.lan_ip || this.config.host, [
-            ...discoveredHosts,
-            this.config.host,
-            ...(this.config.alternateHosts || []),
-          ]);
-          const nextPrimary = match.lan_ip || this.config.host;
-          if (nextPrimary !== this.config.host || merged.length !== (this.config.alternateHosts || []).length) {
-            this.config = {
-              ...this.config,
-              host: nextPrimary,
-              port: match.port || this.config.port,
-              alternateHosts: merged,
-            };
-            this.candidateIndex = 0;
-            this.onHostRediscovered?.(this.config.host, this.config.port, merged);
-          }
-        }
-      }
-      if (!this.manualDisconnect) {
-        this.openSocket();
-      }
+    this.reconnectTimer = window.setTimeout(() => {
+      if (this.manualDisconnect || epoch !== this.connectEpoch) return;
+      void this.smartConnect(epoch);
     }, delayMs);
   }
 
@@ -445,7 +888,7 @@ export class ControlXClient {
         request_id: requestId,
         type,
         payload,
-        timestamp: Date.now(),
+        timestamp: Math.round(Date.now() + this.clockOffsetMs),
         auth: {
           token_id: this.config.tokenId,
           session_id: this.sessionId,
@@ -477,7 +920,7 @@ export class ControlXClient {
       request_id: generateRequestId(),
       type,
       payload: { ...payload, no_ack: true },
-      timestamp: Date.now(),
+      timestamp: Math.round(Date.now() + this.clockOffsetMs),
       auth: {
         token_id: this.config.tokenId,
         session_id: this.sessionId,
@@ -489,7 +932,7 @@ export class ControlXClient {
 
 // REST helpers
 export async function fetchDiagnostics(host: string, port: number, useTls: boolean): Promise<AgentDiagnostics> {
-  const res = await fetch(`${buildHttpBase(host, port, useTls)}/api/v1/diagnostics`);
+  const res = await fetchWithTimeout(`${buildHttpBase(host, port, useTls)}/api/v1/diagnostics`, {}, 3500);
   if (!res.ok) throw new Error(`Agent unreachable (HTTP ${res.status})`);
   return res.json();
 }
@@ -499,33 +942,69 @@ export async function confirmPairing(
   port: number,
   useTls: boolean,
   pin: string,
-  deviceName: string
-): Promise<{
-  token: string;
-  token_id: string;
-  device_name: string;
-  expires_at: string;
-  permissions: DevicePermissions;
-  laptop_name: string;
-  network_mode: 'local' | 'tailscale' | 'wireguard' | 'remote';
-  endpoints?: {
-    lan_ip?: string | null;
-    tailscale_ip?: string | null;
-    wireguard_ip?: string | null;
-    lan_ips?: string[];
-    public_host?: string | null;
-  };
-}> {
-  const res = await fetch(`${buildHttpBase(host, port, useTls)}/api/v1/pair/confirm`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ pin, device_name: deviceName, device_type: 'android' }),
-  });
+  deviceName: string,
+  timeoutMs = 5000
+): Promise<ConfirmPairingResult> {
+  const res = await fetchWithTimeout(
+    `${buildHttpBase(host, port, useTls)}/api/v1/pair/confirm`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin, device_name: deviceName, device_type: 'android' }),
+    },
+    timeoutMs
+  );
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.detail || `Pairing failed (HTTP ${res.status})`);
   }
   return data;
+}
+
+export async function confirmPairingWithFailover(
+  candidates: ConnectionEndpoint[],
+  pin: string,
+  deviceName: string
+): Promise<{ response: ConfirmPairingResult; endpoint: ConnectionEndpoint }> {
+  const unique = collectEndpointsList(candidates[0], candidates.slice(1).map(formatEndpointSpec));
+  if (unique.length === 0) {
+    throw new Error('No laptop address found in QR code.');
+  }
+
+  // Race reachability across LAN + Remote/Tunnel/Tailscale simultaneously
+  const ordered: ConnectionEndpoint[] = [];
+  const winner = await findReachableEndpoint(unique, 2500);
+  if (winner) {
+    ordered.push(winner);
+    for (const ep of unique) {
+      if (endpointKey(ep) !== endpointKey(winner)) ordered.push(ep);
+    }
+  } else {
+    ordered.push(...unique);
+  }
+
+  let lastErr: Error | null = null;
+  for (const ep of ordered) {
+    try {
+      const response = await confirmPairing(ep.host, ep.port, ep.useTls, pin, deviceName, 4000);
+      return { response, endpoint: ep };
+    } catch (err) {
+      const e = err instanceof Error ? err : new Error('Connection failed');
+      // If the server explicitly rejected the PIN or rate-limited, don't retry other endpoints with the same PIN
+      if (/INVALID_PIN|PIN_EXPIRED|PIN_LOCKED|RATE_LIMITED/i.test(e.message)) {
+        throw e;
+      }
+      lastErr = e;
+    }
+  }
+
+  const allPrivateLan = unique.every((ep) => isPrivateLanHost(ep.host));
+  if (allPrivateLan) {
+    throw new Error(
+      `Cannot reach your laptop at ${unique[0].host}. If your phone is on mobile data (4G/5G), either connect both devices to the same Wi-Fi, or turn on "Mobile Data (4G/5G) Access" on the Click-It Laptop QR Hub and re-scan.`
+    );
+  }
+  throw lastErr || new Error('Could not reach your laptop on any saved route.');
 }
 
 export async function fetchPairedDevices(config: StoredConnectionConfig): Promise<PairedDevice[]> {

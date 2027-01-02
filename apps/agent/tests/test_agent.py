@@ -459,5 +459,105 @@ def test_clipboard_sync_and_wifi_file_drop(client: TestClient) -> None:
         assert watch_off["data"]["watching"] is False
 
 
+def test_auth_verify_and_ping_clock_skew_tolerance(client: TestClient) -> None:
+    # Unauthenticated / invalid tokens must return 401
+    assert client.get("/api/v1/auth/verify").status_code == 401
+    assert client.get("/api/v1/auth/verify", headers={"Authorization": "Bearer invalid_token_1234567890123456"}).status_code == 401
+
+    paired = _pair_device(client, "Skew Test Phone")
+    token = paired["token"]
+    token_id = paired["token_id"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    verify = client.get("/api/v1/auth/verify", headers=headers)
+    assert verify.status_code == 200
+    body = verify.json()
+    assert body["valid"] is True
+    assert body["token_id"] == token_id
+    assert body["laptop_name"]
+    assert "endpoints" in body
+    assert "lan_ip" in body["endpoints"]
+
+    with client.websocket_connect(f"/ws?token={token}") as ws:
+        ready = ws.receive_json()
+        sid = ready["data"]["session_id"]
+
+        # Heartbeat ping with skewed client timestamp (>30s off) must still succeed
+        skewed_ts = int(time.time() * 1000) - 300_000
+        ws.send_json(_cmd(sid, token_id, "ping", {"client_time": skewed_ts}, ts=skewed_ts))
+        pong = ws.receive_json()
+        assert pong["kind"] == "pong"
+
+        # Non-ping commands with stale timestamps must still be rejected
+        ws.send_json(_cmd(sid, token_id, "mouse.move", {"dx": 1, "dy": 1}, ts=skewed_ts))
+        err = ws.receive_json()
+        assert err["kind"] == "error"
+        assert err["code"] == "STALE_TIMESTAMP"
+
+
+def test_remote_tunnel_manager_and_dual_route_qr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from urllib.parse import parse_qs, urlparse
+
+    from app.system.tunnel import RemoteTunnelManager
+
+    # Direct RemoteTunnelManager static URL mode
+    mgr = RemoteTunnelManager(data_dir=tmp_path / "tunnel_data", local_port=18765, static_public_url="demo.trycloudflare.com")
+    assert mgr.get_public_url() == "https://demo.trycloudflare.com"
+    assert mgr.status_dict()["status"] == "running"
+    assert mgr.status_dict()["provider"] == "custom"
+
+    # Full app wired with static public_url
+    monkeypatch.setenv("CONTROLX_POWER_DRY_RUN", "true")
+    monkeypatch.setenv("CONTROLX_INPUT_DRY_RUN", "true")
+    settings = AgentSettings(
+        host="127.0.0.1",
+        port=18765,
+        discovery_port=18766,
+        enable_mdns=False,
+        enable_udp_discovery=False,
+        public_url="https://remote-demo.trycloudflare.com",
+        data_dir=tmp_path / "tunnel_app_data",
+    )
+    app = create_app(settings)
+    with TestClient(app) as tc:
+        # Local tunnel status & stop endpoints work cleanly
+        st = tc.get("/api/v1/local/tunnel/status")
+        assert st.status_code == 200
+        assert st.json()["status"] == "running"
+        assert st.json()["public_url"] == "https://remote-demo.trycloudflare.com"
+
+        stop = tc.post("/api/v1/local/tunnel/stop")
+        assert stop.status_code == 200
+        assert stop.json()["provider"] == "custom"
+
+        # Default LAN QR embeds remote=https://...
+        lan_qr = tc.get("/api/v1/local/pairing-qr?network=lan")
+        assert lan_qr.status_code == 200
+        lan_data = lan_qr.json()
+        assert lan_data["public_url"] == "https://remote-demo.trycloudflare.com"
+        lan_params = parse_qs(urlparse(lan_data["qr_url"]).query)
+        assert lan_params.get("remote") == ["https://remote-demo.trycloudflare.com"]
+
+        # Tunnel QR uses the public HTTPS URL and embeds lan=http://... fallback
+        tun_qr = tc.get("/api/v1/local/pairing-qr?network=tunnel")
+        assert tun_qr.status_code == 200
+        tun_data = tun_qr.json()
+        assert tun_data["active_network"] == "tunnel"
+        assert tun_data["base_url"] == "https://remote-demo.trycloudflare.com"
+        assert tun_data["use_tls"] is True
+        tun_params = parse_qs(urlparse(tun_data["qr_url"]).query)
+        assert tun_params.get("mode") == ["remote"]
+        assert tun_params.get("tls") == ["1"]
+        if tun_data["lan_ip"]:
+            assert tun_params.get("lan", [""])[0].startswith(f"http://{tun_data['lan_ip']}:")
+
+        # Diagnostics surfaces tunnel info
+        diag = tc.get("/api/v1/diagnostics")
+        assert diag.status_code == 200
+        assert diag.json()["interfaces"]["public_url"] == "https://remote-demo.trycloudflare.com"
+        assert diag.json()["tunnel"]["status"] == "running"
+
+
+
 
 

@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.net.Uri;
+import android.net.wifi.WifiManager;
 import android.os.Bundle;
 import android.os.Environment;
 import android.view.KeyEvent;
@@ -219,7 +220,18 @@ public class MainActivity extends BridgeActivity {
             JSONArray results = new JSONArray();
             Set<String> seen = new HashSet<>();
             DatagramSocket socket = null;
+            WifiManager.MulticastLock multicastLock = null;
             try {
+                try {
+                    WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                    if (wifi != null) {
+                        multicastLock = wifi.createMulticastLock("controlx_udp_discovery");
+                        multicastLock.setReferenceCounted(false);
+                        multicastLock.acquire();
+                    }
+                } catch (Exception ignored) {
+                }
+
                 socket = new DatagramSocket();
                 socket.setBroadcast(true);
                 socket.setSoTimeout(250);
@@ -241,6 +253,10 @@ public class MainActivity extends BridgeActivity {
                 } catch (Exception ignored) {
                 }
 
+                long startTime = System.currentTimeMillis();
+                long deadline = startTime + clampedTimeout;
+                boolean sentSecondBurst = false;
+
                 for (InetAddress target : targets) {
                     try {
                         DatagramPacket pkt = new DatagramPacket(payload, payload.length, target, 8766);
@@ -249,9 +265,18 @@ public class MainActivity extends BridgeActivity {
                     }
                 }
 
-                long deadline = System.currentTimeMillis() + clampedTimeout;
-                byte[] buf = new byte[2048];
+                byte[] buf = new byte[4096];
                 while (System.currentTimeMillis() < deadline) {
+                    if (!sentSecondBurst && (System.currentTimeMillis() - startTime) >= 250) {
+                        sentSecondBurst = true;
+                        for (InetAddress target : targets) {
+                            try {
+                                DatagramPacket pkt = new DatagramPacket(payload, payload.length, target, 8766);
+                                socket.send(pkt);
+                            } catch (Exception ignored) {
+                            }
+                        }
+                    }
                     try {
                         DatagramPacket resp = new DatagramPacket(buf, buf.length);
                         socket.receive(resp);
@@ -278,6 +303,14 @@ public class MainActivity extends BridgeActivity {
                 if (socket != null) {
                     try {
                         socket.close();
+                    } catch (Exception ignored) {
+                    }
+                }
+                if (multicastLock != null) {
+                    try {
+                        if (multicastLock.isHeld()) {
+                            multicastLock.release();
+                        }
                     } catch (Exception ignored) {
                     }
                 }

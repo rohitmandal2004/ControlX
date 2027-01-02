@@ -98,8 +98,9 @@ export const DashboardPage: React.FC = () => {
     latencyMs,
     session,
     telemetry,
+    authRejected,
     disconnect,
-    saveAndConnect,
+    reconnect,
     refreshTelemetry,
   } = useControlX();
   const updateInfo = useAppUpdate();
@@ -112,7 +113,7 @@ export const DashboardPage: React.FC = () => {
     const sent = sendNativeWakeOnLan(mac);
     setWakeStatus(sent ? `Wake signal sent to ${mac} — reconnecting...` : 'Wake-on-LAN requires the Android app on local Wi-Fi.');
     if (sent) {
-      window.setTimeout(() => saveAndConnect(connectionConfig), 2200);
+      window.setTimeout(() => reconnect(), 2200);
     }
   };
 
@@ -212,7 +213,7 @@ export const DashboardPage: React.FC = () => {
               )}
               <button
                 type="button"
-                onClick={() => saveAndConnect(connectionConfig)}
+                onClick={reconnect}
                 className="ios-btn-primary ios-press inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
@@ -230,6 +231,32 @@ export const DashboardPage: React.FC = () => {
             </button>
           )}
         </div>
+
+        {!isConnected && connectionConfig && authRejected && (
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-[12px] border border-[#FF453A]/30 bg-[#FF453A]/14 px-3 py-2.5 text-[12px] text-red-100">
+            <span>Session expired or removed on the laptop.</span>
+            <button
+              type="button"
+              onClick={() => setScreen('pair')}
+              className="ios-press shrink-0 rounded-full bg-[#FF453A] px-3 py-1 text-[11.5px] font-semibold text-white"
+            >
+              Scan QR to Re-Pair
+            </button>
+          </div>
+        )}
+
+        {!isConnected && connectionConfig && !authRejected && (connectionState === 'reconnecting' || connectionState === 'connecting') && (
+          <div className="mt-3 flex items-center justify-between gap-2 rounded-[12px] border border-white/10 bg-white/[0.05] px-3 py-2 text-[12px] text-white/65">
+            <span>Reconnecting to saved Wi-Fi &amp; remote routes...</span>
+            <button
+              type="button"
+              onClick={() => setScreen('pair')}
+              className="ios-press shrink-0 font-semibold text-[#0A84FF]"
+            >
+              Re-Pair QR
+            </button>
+          </div>
+        )}
 
         {wakeStatus && !isConnected && (
           <div className="mt-3 rounded-[12px] border border-[#FFD60A]/25 bg-[#FFD60A]/10 px-3 py-2 text-[12px] text-[#FFE875]">
@@ -304,9 +331,7 @@ export const DashboardPage: React.FC = () => {
           </div>
           <div className="flex gap-2 overflow-x-auto pb-0.5">
             {savedLaptops.map((item) => {
-              const active =
-                connectionConfig?.tokenId === item.config.tokenId &&
-                connectionConfig?.host === item.config.host;
+              const active = connectionConfig?.tokenId === item.config.tokenId;
               return (
                 <button
                   key={item.id}

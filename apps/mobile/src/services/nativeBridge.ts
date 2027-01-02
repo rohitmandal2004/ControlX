@@ -1,7 +1,11 @@
 export interface DiscoveredLaptop {
   hostname: string;
   lan_ip: string | null;
+  lan_ips?: string[];
   tailscale_ip: string | null;
+  wireguard_ip?: string | null;
+  public_url?: string | null;
+  use_tls?: boolean;
   port: number;
   version?: string;
 }

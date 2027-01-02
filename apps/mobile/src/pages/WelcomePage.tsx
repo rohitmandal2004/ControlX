@@ -3,7 +3,14 @@ import { QrCode, Wifi, MousePointer2 } from 'lucide-react';
 import { QrPairingPrefill, useControlX } from '../contexts/ControlXContext';
 import { QrScannerModal } from '../components/QrScannerModal';
 import { ControlXLogo } from '../components/ControlXLogo';
-import { confirmPairing, mergeCandidateHosts } from '../services/controlxClient';
+import {
+  collectEndpointsList,
+  confirmPairingWithFailover,
+  endpointsFromAgentInfo,
+  formatEndpointSpec,
+  mergeCandidateHosts,
+  parseEndpointSpec,
+} from '../services/controlxClient';
 
 const STEPS = [
   {
@@ -52,20 +59,34 @@ export const WelcomePage: React.FC = () => {
       try {
         const port = data.port || 8765;
         const useTls = Boolean(data.useTls);
-        const res = await confirmPairing(data.host, port, useTls, data.pin, detectDeviceLabel());
-        const alternateHosts = mergeCandidateHosts(data.host, [
-          ...(data.alternateHosts || []),
-          res.endpoints?.lan_ip,
-          res.endpoints?.tailscale_ip,
-          res.endpoints?.wireguard_ip,
-          res.endpoints?.public_host,
-          ...(res.endpoints?.lan_ips || []),
-        ]);
-        saveAndConnect({
+        const primary = parseEndpointSpec(data.host, port, useTls) || {
           host: data.host,
           port,
           useTls,
-          networkPreference: data.mode || 'local',
+          mode: data.mode || 'local',
+        };
+        const candidates = collectEndpointsList(primary, data.alternateHosts || []);
+        const { response: res, endpoint } = await confirmPairingWithFailover(
+          candidates,
+          data.pin,
+          detectDeviceLabel()
+        );
+        const primarySpec = formatEndpointSpec(endpoint);
+        const alternateHosts = mergeCandidateHosts(
+          primarySpec,
+          [
+            ...(data.alternateHosts || []),
+            formatEndpointSpec(primary),
+            ...endpointsFromAgentInfo(res.endpoints, endpoint.port, endpoint.useTls),
+          ],
+          endpoint.port,
+          endpoint.useTls
+        );
+        saveAndConnect({
+          host: endpoint.host,
+          port: endpoint.port,
+          useTls: endpoint.useTls,
+          networkPreference: endpoint.mode || data.mode || 'local',
           token: res.token,
           tokenId: res.token_id,
           deviceName: res.device_name,

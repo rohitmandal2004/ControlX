@@ -8,7 +8,7 @@ import logging
 import re
 import socket
 import uuid
-from typing import Any
+from typing import Any, Callable
 
 import psutil
 
@@ -165,9 +165,15 @@ def detect_network_interfaces() -> dict[str, Any]:
 class UDPDiscoveryProtocol(asyncio.DatagramProtocol):
     """Responds to local LAN broadcast probes ('CONTROLX_DISCOVER') with agent connection info."""
 
-    def __init__(self, hostname: str, port: int) -> None:
+    def __init__(
+        self,
+        hostname: str,
+        port: int,
+        extra_info_provider: Callable[[], dict[str, Any]] | None = None,
+    ) -> None:
         self.hostname = hostname
         self.port = port
+        self.extra_info_provider = extra_info_provider
         self.transport: asyncio.DatagramTransport | None = None
 
     def connection_made(self, transport: asyncio.BaseTransport) -> None:
@@ -176,28 +182,45 @@ class UDPDiscoveryProtocol(asyncio.DatagramProtocol):
     def datagram_received(self, data: bytes, addr: tuple[str, int]) -> None:
         if data.strip() == b"CONTROLX_DISCOVER" and self.transport:
             net = detect_network_interfaces()
-            reply = json.dumps(
-                {
-                    "service": "controlx",
-                    "version": "1.0.0",
-                    "hostname": self.hostname,
-                    "port": self.port,
-                    "lan_ip": net["primary_lan_ip"],
-                    "tailscale_ip": net["primary_tailscale_ip"],
-                }
-            ).encode("utf-8")
+            payload: dict[str, Any] = {
+                "service": "controlx",
+                "version": "1.0.0",
+                "hostname": self.hostname,
+                "port": self.port,
+                "lan_ip": net["primary_lan_ip"],
+                "lan_ips": net["lan_ips"],
+                "tailscale_ip": net["primary_tailscale_ip"],
+                "wireguard_ip": net["primary_wireguard_ip"],
+            }
+            if self.extra_info_provider is not None:
+                try:
+                    extra = self.extra_info_provider()
+                    if isinstance(extra, dict):
+                        payload.update(extra)
+                except Exception:
+                    pass
+            reply = json.dumps(payload).encode("utf-8")
             self.transport.sendto(reply, addr)
 
 
 class DiscoveryService:
     """Manages optional mDNS (Zeroconf) advertisement and UDP LAN discovery."""
 
-    def __init__(self, hostname: str, port: int, discovery_port: int, enable_mdns: bool, enable_udp: bool) -> None:
+    def __init__(
+        self,
+        hostname: str,
+        port: int,
+        discovery_port: int,
+        enable_mdns: bool,
+        enable_udp: bool,
+        extra_info_provider: Callable[[], dict[str, Any]] | None = None,
+    ) -> None:
         self.hostname = hostname
         self.port = port
         self.discovery_port = discovery_port
         self.enable_mdns = enable_mdns
         self.enable_udp = enable_udp
+        self.extra_info_provider = extra_info_provider
         self._zeroconf: Any = None
         self._service_info: Any = None
         self._udp_transport: asyncio.DatagramTransport | None = None
@@ -209,7 +232,11 @@ class DiscoveryService:
             try:
                 loop = asyncio.get_running_loop()
                 transport, _ = await loop.create_datagram_endpoint(
-                    lambda: UDPDiscoveryProtocol(self.hostname, self.port),
+                    lambda: UDPDiscoveryProtocol(
+                        self.hostname,
+                        self.port,
+                        extra_info_provider=self.extra_info_provider,
+                    ),
                     local_addr=("0.0.0.0", self.discovery_port),
                     allow_broadcast=True,
                 )

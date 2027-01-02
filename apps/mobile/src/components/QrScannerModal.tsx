@@ -26,9 +26,12 @@ export function parseControlXQr(raw: string): QrPairingPrefill | null {
 
     if (!host) return null;
     const portNum = Number(portRaw);
-    const alternateHosts = [remoteRaw, lanRaw].filter((v): v is string => Boolean(v && v !== host));
+    const resolvedHost = host;
+    const alternateHosts = [remoteRaw, lanRaw].filter(
+      (v): v is string => Boolean(v && v !== resolvedHost && v !== url.origin)
+    );
     return {
-      host,
+      host: resolvedHost,
       port: Number.isFinite(portNum) && portNum > 0 ? portNum : 8765,
       pin: pin && pin.length === 6 ? pin : undefined,
       useTls: tlsRaw === '1' ? true : tlsRaw === '0' ? false : url.protocol === 'https:',
