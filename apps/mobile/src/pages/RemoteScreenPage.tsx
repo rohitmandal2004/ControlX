@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Monitor, Play, Square, MousePointer2, AlertCircle, Maximize2, Keyboard as KeyboardIcon, ZoomIn, ZoomOut, RotateCcw, Send } from 'lucide-react';
+import { Monitor, Play, Square, MousePointer2, AlertCircle, Maximize2, Minimize2, Keyboard as KeyboardIcon, ZoomIn, ZoomOut, RotateCcw, Send } from 'lucide-react';
 import { MonitorInfo } from '../../../../shared/protocol/types';
 import { useControlX } from '../contexts/ControlXContext';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { IOSSegmentedControl } from '../components/IOSControls';
+import { setNativeLandscapeMode } from '../services/nativeBridge';
 
 function waitForIceGathering(pc: RTCPeerConnection, timeoutMs = 1200): Promise<void> {
   if (pc.iceGatheringState === 'complete') return Promise.resolve();
@@ -43,20 +44,150 @@ export const RemoteScreenPage: React.FC = () => {
   const [touchAction, setTouchAction] = useState<'click' | 'right_click' | 'move'>('click');
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [showQuickKeyboard, setShowQuickKeyboard] = useState(false);
   const [quickText, setQuickText] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const gestureRef = useRef<{
-    mode: 'none' | 'pan' | 'pinch';
+    mode: 'none' | 'pan' | 'two_pending' | 'pinch' | 'scroll';
     startDist: number;
+    lastDist: number;
     startZoom: number;
     startX: number;
     startY: number;
+    lastMidX: number;
+    lastMidY: number;
     startPanX: number;
     startPanY: number;
+    accumScrollX: number;
+    accumScrollY: number;
+    scrollPositioned: boolean;
+    rafId: number | null;
     moved: boolean;
-  }>({ mode: 'none', startDist: 0, startZoom: 1, startX: 0, startY: 0, startPanX: 0, startPanY: 0, moved: false });
+  }>({
+    mode: 'none',
+    startDist: 0,
+    lastDist: 0,
+    startZoom: 1,
+    startX: 0,
+    startY: 0,
+    lastMidX: 0,
+    lastMidY: 0,
+    startPanX: 0,
+    startPanY: 0,
+    accumScrollX: 0,
+    accumScrollY: 0,
+    scrollPositioned: false,
+    rafId: null,
+    moved: false,
+  });
+
+  const mapClientToNormalized = useCallback((clientX: number, clientY: number) => {
+    const videoEl = videoRef.current;
+    const rect = (videoEl || viewportRef.current)?.getBoundingClientRect();
+    if (!rect) return { x: 0.5, y: 0.5 };
+
+    let contentLeft = rect.left;
+    let contentTop = rect.top;
+    let contentWidth = rect.width;
+    let contentHeight = rect.height;
+
+    if (videoEl && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+      const videoRatio = videoEl.videoWidth / videoEl.videoHeight;
+      const boxRatio = rect.width / rect.height;
+      if (boxRatio > videoRatio) {
+        contentWidth = rect.height * videoRatio;
+        contentLeft = rect.left + (rect.width - contentWidth) / 2;
+      } else {
+        contentHeight = rect.width / videoRatio;
+        contentTop = rect.top + (rect.height - contentHeight) / 2;
+      }
+    }
+
+    return {
+      x: Math.max(0, Math.min(1, (clientX - contentLeft) / Math.max(1, contentWidth))),
+      y: Math.max(0, Math.min(1, (clientY - contentTop) / Math.max(1, contentHeight))),
+    };
+  }, []);
+
+  const flushStreamScroll = () => {
+    const g = gestureRef.current;
+    g.rafId = null;
+    if (Math.abs(g.accumScrollX) >= 0.2 || Math.abs(g.accumScrollY) >= 0.2) {
+      const dx = g.accumScrollX;
+      const dy = g.accumScrollY;
+      g.accumScrollX = 0;
+      g.accumScrollY = 0;
+      sendFast('mouse.scroll', { dx, dy });
+    }
+  };
+
+  const exitLandscapeFullscreen = useCallback(() => {
+    setIsFullscreen(false);
+    setNativeLandscapeMode(false);
+    try {
+      const ori = screen.orientation as ScreenOrientation & { unlock?: () => void };
+      ori?.unlock?.();
+    } catch {
+      // ignore
+    }
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+  }, []);
+
+  const enterLandscapeFullscreen = useCallback(() => {
+    setIsFullscreen(true);
+    setNativeLandscapeMode(true);
+    const el = viewportRef.current;
+    if (el && el.requestFullscreen && !document.fullscreenElement) {
+      el.requestFullscreen().catch(() => {});
+    }
+    try {
+      const ori = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+      ori?.lock?.('landscape')?.catch?.(() => {});
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const closer = () => {
+      exitLandscapeFullscreen();
+      return true;
+    };
+    window.__controlxCloseModal = closer;
+    const onFsChange = () => {
+      if (!document.fullscreenElement && isFullscreen) {
+        // Keep landscape overlay on iOS Safari where fullscreenElement is always null,
+        // only sync exit on browsers that actually entered native Fullscreen API
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      if (window.__controlxCloseModal === closer) {
+        window.__controlxCloseModal = null;
+      }
+    };
+  }, [isFullscreen, exitLandscapeFullscreen]);
+
+  useEffect(() => {
+    return () => {
+      if (gestureRef.current.rafId !== null) {
+        cancelAnimationFrame(gestureRef.current.rafId);
+      }
+      setNativeLandscapeMode(false);
+      try {
+        const ori = screen.orientation as ScreenOrientation & { unlock?: () => void };
+        ori?.unlock?.();
+      } catch {
+        // ignore
+      }
+    };
+  }, []);
 
   const clampPan = (nx: number, ny: number, z: number) => {
     const el = viewportRef.current;
@@ -86,13 +217,18 @@ export const RemoteScreenPage: React.FC = () => {
     if (!streaming) return;
     const g = gestureRef.current;
     if (e.touches.length === 2) {
-      g.mode = 'pinch';
+      g.mode = 'two_pending';
       g.moved = true;
-      g.startDist = Math.hypot(
+      g.scrollPositioned = false;
+      const dist = Math.hypot(
         e.touches[1].clientX - e.touches[0].clientX,
         e.touches[1].clientY - e.touches[0].clientY
       );
+      g.startDist = dist;
+      g.lastDist = dist;
       g.startZoom = zoom;
+      g.lastMidX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      g.lastMidY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
     } else if (e.touches.length === 1 && zoom > 1.02) {
       g.mode = 'pan';
       g.moved = false;
@@ -109,14 +245,52 @@ export const RemoteScreenPage: React.FC = () => {
   const handleStreamTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
     if (!streaming) return;
     const g = gestureRef.current;
-    if (g.mode === 'pinch' && e.touches.length === 2 && g.startDist > 0) {
+    if (
+      (g.mode === 'two_pending' || g.mode === 'pinch' || g.mode === 'scroll') &&
+      e.touches.length === 2
+    ) {
+      const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
       const dist = Math.hypot(
         e.touches[1].clientX - e.touches[0].clientX,
         e.touches[1].clientY - e.touches[0].clientY
       );
-      const nextZoom = Math.max(1, Math.min(3.5, g.startZoom * (dist / g.startDist)));
-      setZoom(nextZoom);
-      setPan((p) => clampPan(p.x, p.y, nextZoom));
+      const dx = midX - g.lastMidX;
+      const dy = midY - g.lastMidY;
+      const distDelta = dist - g.lastDist;
+      g.lastMidX = midX;
+      g.lastMidY = midY;
+      g.lastDist = dist;
+
+      const moveMag = Math.hypot(dx, dy);
+
+      if (g.mode === 'two_pending') {
+        if (Math.abs(distDelta) > moveMag * 1.15 && Math.abs(distDelta) > 2.2) {
+          g.mode = 'pinch';
+        } else if (moveMag > 2.0) {
+          g.mode = 'scroll';
+        }
+      }
+
+      if (g.mode === 'pinch' && g.startDist > 0) {
+        const nextZoom = Math.max(1, Math.min(3.5, g.startZoom * (dist / g.startDist)));
+        setZoom(nextZoom);
+        setPan((p) => clampPan(p.x, p.y, nextZoom));
+      } else if (g.mode === 'scroll' && moveMag > 0.8) {
+        // Place laptop cursor under the 2-finger midpoint once so scroll targets the touched window
+        if (!g.scrollPositioned && touchInputEnabled) {
+          g.scrollPositioned = true;
+          const pos = mapClientToNormalized(midX, midY);
+          sendFast('screen.input', { action: 'move', x: pos.x, y: pos.y, monitor_id: selectedMonitor });
+        }
+        const vDir = touchpadPrefs.naturalScroll ? 1 : -1;
+        const hDir = touchpadPrefs.naturalScroll ? -1 : 1;
+        g.accumScrollX += dx * 0.65 * hDir;
+        g.accumScrollY += dy * 0.85 * vDir;
+        if (g.rafId === null) {
+          g.rafId = requestAnimationFrame(flushStreamScroll);
+        }
+      }
     } else if (g.mode === 'pan' && e.touches.length === 1) {
       const dx = e.touches[0].clientX - g.startX;
       const dy = e.touches[0].clientY - g.startY;
@@ -129,6 +303,7 @@ export const RemoteScreenPage: React.FC = () => {
 
   const handleStreamTouchEnd = () => {
     gestureRef.current.mode = 'none';
+    gestureRef.current.scrollPositioned = false;
   };
 
   const sendQuickText = async (e: React.FormEvent) => {
@@ -151,6 +326,8 @@ export const RemoteScreenPage: React.FC = () => {
     }
     setStreaming(false);
     setConnecting(false);
+    setIsFullscreen(false);
+    setNativeLandscapeMode(false);
     await sendCommand('screen.stop', {}).catch(() => {});
   }, [sendCommand]);
 
@@ -257,28 +434,7 @@ export const RemoteScreenPage: React.FC = () => {
       gestureRef.current.moved = false;
       return;
     }
-    const videoEl = videoRef.current;
-    const rect = (videoEl || e.currentTarget).getBoundingClientRect();
-
-    let contentLeft = rect.left;
-    let contentTop = rect.top;
-    let contentWidth = rect.width;
-    let contentHeight = rect.height;
-
-    if (videoEl && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
-      const videoRatio = videoEl.videoWidth / videoEl.videoHeight;
-      const boxRatio = rect.width / rect.height;
-      if (boxRatio > videoRatio) {
-        contentWidth = rect.height * videoRatio;
-        contentLeft = rect.left + (rect.width - contentWidth) / 2;
-      } else {
-        contentHeight = rect.width / videoRatio;
-        contentTop = rect.top + (rect.height - contentHeight) / 2;
-      }
-    }
-
-    const x = Math.max(0, Math.min(1, (e.clientX - contentLeft) / Math.max(1, contentWidth)));
-    const y = Math.max(0, Math.min(1, (e.clientY - contentTop) / Math.max(1, contentHeight)));
+    const { x, y } = mapClientToNormalized(e.clientX, e.clientY);
 
     let action: string = touchAction;
     if (touchAction === 'click') {
@@ -292,12 +448,10 @@ export const RemoteScreenPage: React.FC = () => {
   };
 
   const toggleFullscreen = () => {
-    const el = viewportRef.current;
-    if (!el) return;
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {});
-    } else if (el.requestFullscreen) {
-      el.requestFullscreen().catch(() => {});
+    if (isFullscreen) {
+      exitLandscapeFullscreen();
+    } else {
+      enterLandscapeFullscreen();
     }
   };
 
@@ -310,7 +464,11 @@ export const RemoteScreenPage: React.FC = () => {
           onTouchStart={handleStreamTouchStart}
           onTouchMove={handleStreamTouchMove}
           onTouchEnd={handleStreamTouchEnd}
-          className="relative flex aspect-video w-full touch-none items-center justify-center overflow-hidden bg-[#0B0B0D]"
+          className={
+            isFullscreen
+              ? 'fixed inset-0 z-50 flex h-[100dvh] w-[100vw] touch-none items-center justify-center overflow-hidden bg-black'
+              : 'relative flex aspect-video w-full touch-none items-center justify-center overflow-hidden bg-[#0B0B0D]'
+          }
         >
           <video
             ref={videoRef}
@@ -323,7 +481,78 @@ export const RemoteScreenPage: React.FC = () => {
             }}
             className={`h-full w-full object-contain will-change-transform ${streaming ? 'block' : 'hidden'}`}
           />
-          {streaming && zoom > 1.02 && (
+
+          {/* Compact Floating HUD when in Landscape Fullscreen */}
+          {streaming && isFullscreen && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="ios-glass-pill absolute right-3 top-3 z-20 flex items-center gap-1.5 rounded-full px-2 py-1.5 backdrop-blur-md"
+            >
+              <button
+                type="button"
+                onClick={() => setTouchAction((a) => (a === 'click' ? 'right_click' : 'click'))}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                  touchAction === 'right_click' ? 'bg-[#FF9F0A]/25 text-[#FFD60A]' : 'bg-white/10 text-white'
+                }`}
+              >
+                {touchAction === 'right_click' ? 'Right Click' : 'Left Click'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowQuickKeyboard((v) => !v)}
+                className={`flex h-7 w-7 items-center justify-center rounded-full ${
+                  showQuickKeyboard ? 'bg-[#0A84FF] text-white' : 'bg-white/10 text-white'
+                }`}
+                aria-label="Toggle quick keyboard"
+              >
+                <KeyboardIcon className="h-3.5 w-3.5" />
+              </button>
+              {zoom > 1.02 && (
+                <button
+                  type="button"
+                  onClick={resetZoom}
+                  className="inline-flex h-7 items-center gap-1 rounded-full bg-white/10 px-2 text-[11px] font-semibold text-white"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span className="font-mono-num">{zoom.toFixed(1)}x</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={exitLandscapeFullscreen}
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FF453A]/25 text-[#FF6961]"
+                aria-label="Exit landscape fullscreen"
+              >
+                <Minimize2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* Floating Quick Keyboard inside Landscape Fullscreen */}
+          {streaming && isFullscreen && showQuickKeyboard && (
+            <form
+              onClick={(e) => e.stopPropagation()}
+              onSubmit={sendQuickText}
+              className="ios-glass-pill absolute bottom-3 left-1/2 z-20 flex w-[min(92vw,460px)] -translate-x-1/2 items-center gap-2 rounded-full p-1.5 backdrop-blur-md"
+            >
+              <input
+                type="text"
+                value={quickText}
+                onChange={(e) => setQuickText(e.target.value)}
+                placeholder="Type directly into mirrored screen..."
+                className="min-h-[36px] min-w-0 flex-1 bg-transparent px-3 text-[13.5px] text-white outline-none placeholder:text-white/45"
+              />
+              <button
+                type="submit"
+                className="ios-btn-primary ios-press flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+                aria-label="Send text"
+              >
+                <Send className="h-3.5 w-3.5" />
+              </button>
+            </form>
+          )}
+
+          {streaming && !isFullscreen && zoom > 1.02 && (
             <button
               type="button"
               onClick={(e) => {

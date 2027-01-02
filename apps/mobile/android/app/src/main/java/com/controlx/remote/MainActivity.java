@@ -2,6 +2,7 @@ package com.controlx.remote;
 
 import android.app.DownloadManager;
 import android.content.Context;
+import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -12,6 +13,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import java.net.DatagramPacket;
@@ -106,6 +108,29 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void setVolumeKeysEnabled(final boolean enabled) {
             volumeKeysIntercepted = enabled;
+        }
+
+        @JavascriptInterface
+        public void setLandscapeMode(final boolean landscape) {
+            runOnUiThread(() -> {
+                setRequestedOrientation(
+                    landscape
+                        ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                );
+                WindowInsetsControllerCompat controller =
+                    WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                if (controller != null) {
+                    if (landscape) {
+                        controller.setSystemBarsBehavior(
+                            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        );
+                        controller.hide(WindowInsetsCompat.Type.systemBars());
+                    } else {
+                        controller.show(WindowInsetsCompat.Type.systemBars());
+                    }
+                }
+            });
         }
 
         @JavascriptInterface

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-export const APP_VERSION = '1.2.7';
+export const APP_VERSION = '1.2.8';
 const CACHE_KEY = 'controlx.update_check.v1';
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 

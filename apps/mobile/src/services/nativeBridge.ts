@@ -9,6 +9,7 @@ export interface DiscoveredLaptop {
 interface ControlXNativeBridge {
   setKeepScreenOn?: (enabled: boolean) => void;
   setVolumeKeysEnabled?: (enabled: boolean) => void;
+  setLandscapeMode?: (landscape: boolean) => void;
   finishApp?: () => void;
   downloadFile?: (url: string, filename: string, token: string) => boolean;
   sendWakeOnLan?: (macAddress: string) => boolean;
@@ -38,6 +39,14 @@ export function setNativeKeepScreenOn(enabled: boolean): void {
 export function setNativeVolumeKeysEnabled(enabled: boolean): void {
   try {
     window.ControlXNative?.setVolumeKeysEnabled?.(enabled);
+  } catch {
+    // ignore outside Android APK
+  }
+}
+
+export function setNativeLandscapeMode(landscape: boolean): void {
+  try {
+    window.ControlXNative?.setLandscapeMode?.(landscape);
   } catch {
     // ignore outside Android APK
   }
