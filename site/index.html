@@ -128,10 +128,7 @@
       display: inline-flex;
       align-items: center;
       gap: 12px;
-      transition: transform 160ms var(--ease-out);
     }
-
-    .brand:hover { transform: translateY(-1px); }
 
     .brand img {
       width: 44px;
@@ -303,16 +300,13 @@
       display: flex;
       flex-direction: column;
       gap: 6px;
-      transition: transform 160ms var(--ease-out), background-color 140ms ease, box-shadow 160ms ease;
+      transition: background-color 140ms ease, border-color 140ms ease;
     }
 
     .flank-card:hover {
       background: rgba(255, 253, 249, 0.98);
-      transform: translateY(-2px);
-      box-shadow: 0 16px 34px rgba(34, 28, 18, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      border-color: rgba(20, 19, 17, 0.2);
     }
-
-    .flank-card:active { transform: scale(0.98); }
 
     .flank-top {
       display: flex;
@@ -381,12 +375,12 @@
       color: var(--ink);
       max-width: 100%;
       margin-bottom: 24px;
-      transition: background-color 140ms ease, transform 120ms ease;
+      transition: background-color 140ms ease, border-color 140ms ease;
     }
 
     .announce-pill:hover {
-      background: rgba(255, 253, 249, 0.96);
-      transform: translateY(-1px);
+      background: rgba(255, 253, 249, 0.98);
+      border-color: rgba(20, 19, 17, 0.18);
     }
 
     .blue-pulse {
@@ -450,12 +444,12 @@
       font-size: 13.5px;
       color: #3a3630;
       max-width: 100%;
-      transition: transform 140ms ease, background-color 140ms ease;
+      transition: background-color 140ms ease, border-color 140ms ease;
     }
 
     .cross-net-pill:hover {
       background: #fffdf9;
-      transform: translateY(-1px);
+      border-color: rgba(20, 19, 17, 0.18);
     }
 
     .cross-net-pill strong {
@@ -1361,8 +1355,6 @@
     .section {
       padding: 88px 0;
       border-top: 1px solid var(--border);
-      content-visibility: auto;
-      contain-intrinsic-size: auto 560px;
     }
 
     .section-head {
@@ -1540,12 +1532,11 @@
       flex-direction: column;
       justify-content: space-between;
       gap: 18px;
-      transition: transform 180ms var(--ease-out), box-shadow 180ms ease;
+      transition: border-color 160ms ease, background-color 160ms ease;
     }
 
     .bento-card:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 16px 38px rgba(34, 28, 18, 0.08);
+      border-color: var(--border-strong);
     }
 
     .span-7 { grid-column: span 7; }
