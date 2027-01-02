@@ -100,7 +100,7 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({ open, onClose, o
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         setStatus('error');
         setErrorMsg(
-          'Camera access requires the installed ControlX Android app or an HTTPS connection. You can also enter the IP and 6-digit PIN manually.'
+          'Camera access requires the installed Click-It Android app or an HTTPS connection. You can also enter the IP and 6-digit PIN manually.'
         );
         return;
       }
@@ -173,7 +173,7 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({ open, onClose, o
         setStatus('error');
         const msg = err instanceof Error ? err.message : '';
         if (/permission|denied|notallowed/i.test(msg)) {
-          setErrorMsg('Camera permission was denied. Please allow Camera access for ControlX and tap Retry.');
+          setErrorMsg('Camera permission was denied. Please allow Camera access for Click-It and tap Retry.');
         } else {
           setErrorMsg(msg || 'Unable to start camera. Check camera permissions or enter the PIN manually.');
         }

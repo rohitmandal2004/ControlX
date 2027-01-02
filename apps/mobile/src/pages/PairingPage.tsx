@@ -178,7 +178,7 @@ export const PairingPage: React.FC = () => {
       const diag = await fetchDiagnostics(host, Number(port) || 8765, useTls);
       setDiagnostics(diag);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to reach ControlX Agent.');
+      setError(err instanceof Error ? err.message : 'Unable to reach Click-It Agent.');
     } finally {
       setChecking(false);
     }
@@ -219,7 +219,7 @@ export const PairingPage: React.FC = () => {
         <div>
           <h1 className="ios-title-lg text-[30px] text-white">Pair Laptop</h1>
           <p className="mt-1 text-[14px] leading-relaxed text-white/55">
-            Scan the QR code from your Windows ControlX Hub or enter the IP and 6-digit PIN.
+            Scan the QR code from your Click-It Laptop Hub or enter the IP and 6-digit PIN.
           </p>
         </div>
 

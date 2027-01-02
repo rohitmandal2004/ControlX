@@ -1,7 +1,7 @@
 {
-  "name": "ControlX Remote",
-  "short_name": "ControlX",
-  "description": "Universal Wireless Laptop Remote Control System",
+  "name": "Click-It Remote",
+  "short_name": "Click-It",
+  "description": "Control your laptop remotely from your phone",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",

@@ -96,7 +96,7 @@ def run_tray(app: Any, shutdown_callback: Callable[[], None]) -> None:
     def on_rotate_pin(icon: Any, _item: Any) -> None:
         pin, _ = app.state.security.rotate_pin()
         try:
-            icon.notify(f"New pairing PIN: {pin}", "ControlX Agent")
+            icon.notify(f"New pairing PIN: {pin}", "Click-It")
         except Exception:
             pass
         icon.update_menu()
@@ -123,7 +123,7 @@ def run_tray(app: Any, shutdown_callback: Callable[[], None]) -> None:
 
             threading.Thread(target=_trigger, daemon=True).start()
         try:
-            icon.notify("All remote sessions disconnected.", "ControlX Emergency Stop")
+            icon.notify("All remote sessions disconnected.", "Click-It Emergency Stop")
         except Exception:
             pass
 
@@ -147,8 +147,8 @@ def run_tray(app: Any, shutdown_callback: Callable[[], None]) -> None:
         pystray.MenuItem("Open Log Folder", on_open_logs),
         pystray.MenuItem("Emergency Disconnect All", on_emergency_disconnect),
         pystray.Menu.SEPARATOR,
-        pystray.MenuItem("Quit ControlX", on_quit),
+        pystray.MenuItem("Quit Click-It", on_quit),
     )
 
-    icon = pystray.Icon("ControlX", _create_tray_icon_image(), "ControlX Agent", menu)
+    icon = pystray.Icon("Click-It", _create_tray_icon_image(), "Click-It", menu)
     icon.run()

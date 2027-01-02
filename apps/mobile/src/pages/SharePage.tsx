@@ -382,7 +382,7 @@ export const SharePage: React.FC = () => {
           options={[
             { id: 'downloads', label: 'Downloads' },
             { id: 'desktop', label: 'Desktop' },
-            { id: 'controlx', label: 'ControlX' },
+            { id: 'controlx', label: 'Click-It' },
           ]}
         />
 

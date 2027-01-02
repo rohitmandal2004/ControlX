@@ -1,9 +1,9 @@
-; Inno Setup 6 script for single-file ControlX-Setup.exe Windows Installer (multi-user safe)
-#define MyAppName "ControlX"
+; Inno Setup 6 script for single-file Click-It-Setup.exe Windows Installer (multi-user safe)
+#define MyAppName "Click-It"
 #ifndef MyAppVersion
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "1.2.1"
 #endif
-#define MyAppPublisher "ControlX"
+#define MyAppPublisher "Click-It"
 #define MyAppExeName "ControlXAgent.exe"
 
 [Setup]
@@ -18,7 +18,7 @@ PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\release
-OutputBaseFilename=ControlX-Setup
+OutputBaseFilename=Click-It-Setup
 SetupIconFile=..\apps\agent\controlx.ico
 UninstallDisplayIcon={app}\controlx.ico
 Compression=lzma2/fast
@@ -31,7 +31,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a Desktop shortcut"; GroupDescription: "Additional options:"
-Name: "startup"; Description: "Start ControlX automatically when Windows starts"; GroupDescription: "Additional options:"
+Name: "startup"; Description: "Start Click-It automatically when Windows starts"; GroupDescription: "Additional options:"
 Name: "firewall"; Description: "Allow smartphone connections over home Wi-Fi (Windows Firewall)"; GroupDescription: "Additional options:"
 
 [Files]
@@ -50,4 +50,4 @@ Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\configure_firewall.ps1"" -SwitchWifiToPrivate"; Flags: runhidden waituntilterminated; Tasks: firewall
-Filename: "{app}\{#MyAppExeName}"; Parameters: "--tray --open-pair"; Description: "Launch ControlX and show QR code"; Flags: nowait postinstall skipifsilent runasoriginaluser
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--tray --open-pair"; Description: "Launch Click-It and show QR code"; Flags: nowait postinstall skipifsilent runasoriginaluser

@@ -123,7 +123,7 @@ public class MainActivity extends BridgeActivity {
                     req.addRequestHeader("Authorization", "Bearer " + token);
                 }
                 req.setTitle(safeName);
-                req.setDescription("Downloading from laptop via ControlX");
+                req.setDescription("Downloading from laptop via Click-It");
                 req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
                 req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, safeName);
                 DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);

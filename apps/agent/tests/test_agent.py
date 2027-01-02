@@ -327,11 +327,11 @@ def test_pin_lockout_and_emergency_disconnect_and_pwa_serving(client: TestClient
     # Verify built mobile PWA is served directly by the agent
     index = client.get("/")
     assert index.status_code == 200
-    assert "ControlX" in index.text
+    assert "Click-It" in index.text
 
     manifest = client.get("/manifest.webmanifest")
     assert manifest.status_code == 200
-    assert "ControlX Remote" in manifest.text
+    assert "Click-It Remote" in manifest.text
 
     # Verify PIN lockout after 5 wrong attempts
     for _ in range(5):
@@ -359,8 +359,8 @@ def test_local_qr_pairing_hub_and_endpoints(client: TestClient) -> None:
     # Local HTML QR pairing page renders cleanly
     page = client.get("/local/pair")
     assert page.status_code == 200
-    assert "ControlX" in page.text
-    assert "Scan with the ControlX App" in page.text
+    assert "Click-It" in page.text
+    assert "Scan with the Click-It App" in page.text
 
     # Local pairing QR JSON returns valid PIN, URL, and SVG QR code
     qr_resp = client.get("/api/v1/local/pairing-qr")

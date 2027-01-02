@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.controlx.remote',
-  appName: 'ControlX',
+  appName: 'Click-It',
   webDir: 'dist',
   backgroundColor: '#000000',
   server: {

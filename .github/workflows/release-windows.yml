@@ -66,17 +66,17 @@ jobs:
           keyPassword=${ANDROID_KEY_PASSWORD}
           EOF
             ./gradlew assembleRelease --no-daemon
-            cp app/build/outputs/apk/release/app-release.apk ControlX.apk
+            cp app/build/outputs/apk/release/app-release.apk Click-It.apk
           else
             ./gradlew assembleDebug --no-daemon
-            cp app/build/outputs/apk/debug/app-debug.apk ControlX.apk
+            cp app/build/outputs/apk/debug/app-debug.apk Click-It.apk
           fi
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ControlX-Android-APK
-          path: apps/mobile/android/ControlX.apk
+          name: Click-It-Android-APK
+          path: apps/mobile/android/Click-It.apk
 
   build-windows:
     needs: build-android
@@ -111,14 +111,15 @@ jobs:
       - name: Download built Android APK
         uses: actions/download-artifact@v4
         with:
-          name: ControlX-Android-APK
+          name: Click-It-Android-APK
           path: release
 
       - name: Place APK inside Agent downloads folder
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path apps/agent/downloads | Out-Null
-          Copy-Item -Force release/ControlX.apk apps/agent/downloads/ControlX.apk
+          Copy-Item -Force release/Click-It.apk release/ControlX.apk
+          Copy-Item -Force release/Click-It.apk apps/agent/downloads/ControlX.apk
 
       - name: Build Windows Agent + Bundled PWA + Portable ZIP
         shell: pwsh
@@ -146,10 +147,10 @@ jobs:
       - name: Upload Release Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ControlX-Release-v${{ steps.meta.outputs.version }}
+          name: Click-It-Release-v${{ steps.meta.outputs.version }}
           path: |
-            release/ControlX-Setup.exe
-            release/ControlX.apk
+            release/Click-It-Setup.exe
+            release/Click-It.apk
             release/ControlX-Windows-x64-v${{ steps.meta.outputs.version }}.zip
 
       - name: Publish GitHub Release (on tag push)
@@ -158,7 +159,7 @@ jobs:
         with:
           overwrite_files: false
           files: |
-            release/ControlX-Setup.exe
-            release/ControlX.apk
+            release/Click-It-Setup.exe
+            release/Click-It.apk
             release/ControlX-Windows-x64-v${{ steps.meta.outputs.version }}.zip
           generate_release_notes: true

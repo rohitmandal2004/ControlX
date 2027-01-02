@@ -136,7 +136,7 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/png" href="/icon-192.png" />
-  <title>ControlX — Connect Your Phone</title>
+  <title>Click-It — Connect Your Phone</title>
   <style>
     :root {
       --bg: #000000;
@@ -297,10 +297,10 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
     <header>
       <div class="brand">
         <div class="logo">
-          <img src="/icon-192.png" alt="ControlX logo" />
+          <img src="/icon-192.png" alt="Click-It logo" />
         </div>
         <div>
-          <h1>ControlX</h1>
+          <h1>Click-It</h1>
           <div class="sub" id="hostSub">__INITIAL_HOST__</div>
         </div>
       </div>
@@ -327,8 +327,8 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
           <button class="tab" data-net="wireguard" id="wgTab" onclick="switchNet('wireguard')" style="display:none">WireGuard</button>
         </div>
 
-        <div class="qr-title" id="qrHeading">Scan with the ControlX App</div>
-        <p class="qr-desc" id="qrDesc">Open <strong>ControlX</strong> on your phone and tap <strong>Scan QR Code</strong>.</p>
+        <div class="qr-title" id="qrHeading">Scan with the Click-It App</div>
+        <p class="qr-desc" id="qrDesc">Open <strong>Click-It</strong> on your phone and tap <strong>Scan QR Code</strong>.</p>
 
         <div class="qr-box" id="qrBox">__INITIAL_QR_SVG__</div>
         <div class="url-box" id="baseUrl">__INITIAL_BASE_URL__</div>
@@ -363,7 +363,7 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
             <div class="num">2</div>
             <div>
               <h3>Install the phone app (first time only)</h3>
-              <p>Click <strong>1. Get Phone App</strong> on the left and scan the QR code with your normal phone camera to download and install <strong>ControlX</strong>.</p>
+              <p>Click <strong>1. Get Phone App</strong> on the left and scan the QR code with your normal phone camera to download and install <strong>Click-It</strong>.</p>
             </div>
           </div>
 
@@ -371,7 +371,7 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
             <div class="num">3</div>
             <div>
               <h3>Scan to connect</h3>
-              <p>Open <strong>ControlX</strong> on your phone, tap <strong>Scan QR Code</strong>, and point at the <strong>2. Connect Phone</strong> QR code.</p>
+              <p>Open <strong>Click-It</strong> on your phone, tap <strong>Scan QR Code</strong>, and point at the <strong>2. Connect Phone</strong> QR code.</p>
             </div>
           </div>
 
@@ -379,8 +379,8 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
             <summary>Phone can't connect? Tap here for help</summary>
             <div style="margin-top:8px;">
               1. Confirm phone &amp; laptop are on the same Wi-Fi.<br/>
-              2. If Windows blocked it, re-run <strong>Setup ControlX</strong> and click <strong>Yes</strong> on the Windows permission prompt.<br/>
-              3. iPhone users: scan the <strong>2. Connect Phone</strong> QR with the iPhone Camera app to open in Safari, then tap Share &rarr; Add to Home Screen.
+              2. If Windows blocked it, re-run <strong>Click-It Setup</strong> and click <strong>Yes</strong> on the Windows permission prompt.<br/>
+              3. iPhone / iPad users: scan the <strong>2. Connect Phone</strong> QR with the Camera app to open in Safari, then tap Share &rarr; Add to Home Screen.
             </div>
           </details>
 
@@ -449,11 +449,11 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
         var activeKey = qrMode === 'apk' ? ('apk:' + d.apk_url) : ('pair:' + d.qr_url);
         var activeSvg = qrMode === 'apk' ? d.apk_qr_svg : d.qr_svg;
         document.getElementById('qrHeading').textContent =
-          qrMode === 'apk' ? 'Download ControlX for Android' : 'Scan with the ControlX App';
+          qrMode === 'apk' ? 'Download Click-It for Android' : 'Scan with the Click-It App';
         document.getElementById('qrDesc').innerHTML =
           qrMode === 'apk'
             ? 'Point your normal <strong>phone camera</strong> here, open the link, and install.'
-            : 'Open <strong>ControlX</strong> on your phone and tap <strong>Scan QR Code</strong>.';
+            : 'Open <strong>Click-It</strong> on your phone and tap <strong>Scan QR Code</strong>.';
         document.getElementById('baseUrl').textContent = qrMode === 'apk' ? d.apk_url : d.base_url;
 
         if (activeKey !== lastQrKey && activeSvg) {

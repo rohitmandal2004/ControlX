@@ -1,4 +1,4 @@
-# Install ControlX as a native Windows application (Program files, Start Menu, Desktop shortcut, Uninstaller, Firewall)
+﻿# Install ControlX as a native Windows application (Program files, Start Menu, Desktop shortcut, Uninstaller, Firewall)
 param(
     [switch]$Uninstall,
     [switch]$SkipFirewall,
@@ -10,7 +10,7 @@ $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\ControlX"
 $StartMenuDir = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\ControlX"
-$DesktopShortcut = Join-Path ([Environment]::GetFolderPath("Desktop")) "ControlX.lnk"
+$DesktopShortcut = Join-Path ([Environment]::GetFolderPath("Desktop")) "Click-It.lnk"
 $UninstallRegPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ControlX"
 $StartupRegPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
 
@@ -65,21 +65,21 @@ $sc = $WshShell.CreateShortcut($DesktopShortcut)
 $sc.TargetPath = $InstalledExe
 $sc.Arguments = "--tray --open-pair"
 $sc.WorkingDirectory = $InstallDir
-$sc.Description = "ControlX — Wireless Laptop Remote Control"
+$sc.Description = "Click-It — Control Your Laptop Remotely From Your Phone"
 if (Test-Path $InstalledIcon) { $sc.IconLocation = $InstalledIcon }
 $sc.Save()
 
 # Start Menu Shortcuts
 New-Item -ItemType Directory -Force -Path $StartMenuDir | Out-Null
-$sm = $WshShell.CreateShortcut((Join-Path $StartMenuDir "ControlX.lnk"))
+$sm = $WshShell.CreateShortcut((Join-Path $StartMenuDir "Click-It.lnk"))
 $sm.TargetPath = $InstalledExe
 $sm.Arguments = "--tray --open-pair"
 $sm.WorkingDirectory = $InstallDir
-$sm.Description = "ControlX — Wireless Laptop Remote Control"
+$sm.Description = "Click-It — Control Your Laptop Remotely From Your Phone"
 if (Test-Path $InstalledIcon) { $sm.IconLocation = $InstalledIcon }
 $sm.Save()
 
-$un = $WshShell.CreateShortcut((Join-Path $StartMenuDir "Uninstall ControlX.lnk"))
+$un = $WshShell.CreateShortcut((Join-Path $StartMenuDir "Uninstall Click-It.lnk"))
 $un.TargetPath = "powershell.exe"
 $un.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$InstallDir\uninstall.ps1`" -Uninstall"
 $un.WorkingDirectory = $InstallDir
@@ -87,9 +87,9 @@ $un.Save()
 
 # Register in Windows Installed Apps (Add or Remove Programs)
 New-Item -Path $UninstallRegPath -Force | Out-Null
-Set-ItemProperty -Path $UninstallRegPath -Name "DisplayName" -Value "ControlX"
-Set-ItemProperty -Path $UninstallRegPath -Name "DisplayVersion" -Value "1.0.0"
-Set-ItemProperty -Path $UninstallRegPath -Name "Publisher" -Value "ControlX"
+Set-ItemProperty -Path $UninstallRegPath -Name "DisplayName" -Value "Click-It"
+Set-ItemProperty -Path $UninstallRegPath -Name "DisplayVersion" -Value "1.2.1"
+Set-ItemProperty -Path $UninstallRegPath -Name "Publisher" -Value "Click-It"
 Set-ItemProperty -Path $UninstallRegPath -Name "InstallLocation" -Value $InstallDir
 if (Test-Path $InstalledIcon) {
     Set-ItemProperty -Path $UninstallRegPath -Name "DisplayIcon" -Value $InstalledIcon

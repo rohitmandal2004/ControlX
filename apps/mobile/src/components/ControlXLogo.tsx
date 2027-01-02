@@ -8,7 +8,7 @@ export const ControlXLogo: React.FC<ControlXLogoProps> = ({ className = 'h-11 w-
   return (
     <img
       src="/icon-512.png"
-      alt="ControlX"
+      alt="Click-It"
       draggable={false}
       className={`${className} rounded-[22%] object-cover select-none`}
     />

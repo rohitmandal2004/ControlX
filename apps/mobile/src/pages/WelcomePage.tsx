@@ -15,8 +15,8 @@ const STEPS = [
   {
     icon: QrCode,
     iconBg: 'bg-[#5E5CE6]',
-    title: 'Open ControlX on your laptop',
-    desc: 'Launch ControlX on Windows to display your pairing QR code.',
+    title: 'Open Click-It on your laptop',
+    desc: 'Launch Click-It on your laptop to display your pairing QR code.',
   },
   {
     icon: MousePointer2,
@@ -85,10 +85,10 @@ export const WelcomePage: React.FC = () => {
             <ControlXLogo className="h-[74px] w-[74px] shrink-0 drop-shadow-[0_12px_28px_rgba(0,0,0,0.65)]" />
             <div>
               <div className="text-[22px] font-bold tracking-[-0.03em] text-white leading-tight">
-                ControlX
+                Click-It
               </div>
               <div className="mt-0.5 text-[13px] font-medium text-white/50">
-                Wireless Laptop Remote
+                Control Your Laptop Remotely
               </div>
             </div>
           </div>
