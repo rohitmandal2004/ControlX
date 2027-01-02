@@ -14,6 +14,7 @@ export type CommandType =
   | 'keyboard.macro'
   | 'clipboard.get'
   | 'clipboard.set'
+  | 'clipboard.watch'
   | 'media.action'
   | 'media.volume'
   | 'media.brightness'

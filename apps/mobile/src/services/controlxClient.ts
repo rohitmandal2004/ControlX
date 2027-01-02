@@ -21,6 +21,7 @@ export interface StoredConnectionConfig {
   deviceName: string;
   laptopName: string;
   alternateHosts?: string[];
+  macAddress?: string | null;
 }
 
 export function mergeCandidateHosts(
@@ -53,6 +54,7 @@ export interface AgentDiagnostics {
     primary_lan_ip: string | null;
     primary_tailscale_ip: string | null;
     primary_wireguard_ip: string | null;
+    mac_address?: string | null;
     remote_ready: boolean;
   };
   mdns_active: boolean;

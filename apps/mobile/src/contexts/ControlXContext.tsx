@@ -28,6 +28,7 @@ export interface TouchpadPreferences {
   haptics: boolean;
   naturalScroll: boolean;
   keepAwake: boolean;
+  autoClipboardSync: boolean;
 }
 
 export interface QrPairingPrefill {
@@ -56,6 +57,7 @@ const DEFAULT_PREFS: TouchpadPreferences = {
   haptics: true,
   naturalScroll: false,
   keepAwake: true,
+  autoClipboardSync: false,
 };
 
 function consumeQrPrefillFromUrl(): QrPairingPrefill | null {
@@ -106,6 +108,7 @@ interface ControlXContextValue {
   telemetry: SystemTelemetry | null;
   lastError: string | null;
   clearError: () => void;
+  liveLaptopClipboard: string | null;
   touchpadPrefs: TouchpadPreferences;
   updateTouchpadPrefs: (patch: Partial<TouchpadPreferences>) => void;
   saveAndConnect: (cfg: StoredConnectionConfig) => void;
@@ -213,6 +216,7 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [session, setSession] = useState<SessionReadyData | null>(null);
   const [telemetry, setTelemetry] = useState<SystemTelemetry | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
+  const [liveLaptopClipboard, setLiveLaptopClipboard] = useState<string | null>(null);
   const [touchpadPrefs, setTouchpadPrefs] = useState<TouchpadPreferences>(() => loadPrefs());
 
   const refreshTelemetry = useCallback(async () => {
@@ -258,12 +262,20 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
               diag.interfaces.primary_wireguard_ip,
               ...(diag.interfaces.lan_ips || []),
             ];
+            const discoveredMac = diag.interfaces.mac_address || null;
             setConnectionConfig((prev) => {
               if (!prev) return prev;
               const merged = mergeCandidateHosts(prev.host, [...(prev.alternateHosts || []), ...extras]);
-              if (JSON.stringify(merged) === JSON.stringify(prev.alternateHosts || [])) return prev;
-              const updated = { ...prev, alternateHosts: merged };
+              const nextMac = discoveredMac || prev.macAddress || null;
+              if (
+                JSON.stringify(merged) === JSON.stringify(prev.alternateHosts || []) &&
+                nextMac === (prev.macAddress || null)
+              ) {
+                return prev;
+              }
+              const updated = { ...prev, alternateHosts: merged, macAddress: nextMac };
               localStorage.setItem(STORAGE_CONN_KEY, JSON.stringify(updated));
+              setSavedLaptops((list) => persistSavedLaptop(list, updated));
               client.updateConfig(updated);
               return updated;
             });
@@ -272,6 +284,19 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     };
     client.onLatencyUpdate = (ms) => setLatencyMs(ms);
+    client.onServerEvent = (event, data) => {
+      if (event === 'clipboard.changed' && data && typeof (data as { text?: unknown }).text === 'string') {
+        const txt = (data as { text: string }).text;
+        setLiveLaptopClipboard(txt);
+        try {
+          if (document.visibilityState === 'visible' && navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(txt).catch(() => {});
+          }
+        } catch {
+          // ignore browser clipboard permission error
+        }
+      }
+    };
     client.onError = (msg) => setLastError(msg);
     client.onHostRediscovered = (newHost, newPort, alternates) => {
       setConnectionConfig((prev) => {
@@ -323,6 +348,14 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }, 6000);
     return () => window.clearInterval(id);
   }, [connectionState, refreshTelemetry]);
+
+  // Sync live clipboard watcher preference to laptop agent whenever connected or toggled
+  useEffect(() => {
+    if (connectionState !== 'connected') return;
+    clientRef.current!
+      .sendCommand('clipboard.watch', { enabled: Boolean(touchpadPrefs.autoClipboardSync) })
+      .catch(() => {});
+  }, [connectionState, touchpadPrefs.autoClipboardSync]);
 
   // Register Android hardware/gesture Back handler so Back navigates cleanly inside ControlX
   useEffect(() => {
@@ -460,6 +493,7 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       telemetry,
       lastError,
       clearError: () => setLastError(null),
+      liveLaptopClipboard,
       touchpadPrefs,
       updateTouchpadPrefs,
       saveAndConnect,
@@ -487,6 +521,7 @@ export const ControlXProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       session,
       telemetry,
       lastError,
+      liveLaptopClipboard,
       touchpadPrefs,
       updateTouchpadPrefs,
       saveAndConnect,

@@ -448,5 +448,16 @@ def test_clipboard_sync_and_wifi_file_drop(client: TestClient) -> None:
         assert bad_url["kind"] == "error"
         assert bad_url["code"] == "PERMISSION_DENIED"
 
+        # Clipboard watch toggle succeeds cleanly
+        ws.send_json(_cmd(sid, token_id, "clipboard.watch", {"enabled": True}))
+        watch_on = ws.receive_json()
+        assert watch_on["kind"] == "ack"
+        assert watch_on["data"]["watching"] is True
+        ws.send_json(_cmd(sid, token_id, "clipboard.watch", {"enabled": False}))
+        watch_off = ws.receive_json()
+        assert watch_off["kind"] == "ack"
+        assert watch_off["data"]["watching"] is False
+
+
 
 

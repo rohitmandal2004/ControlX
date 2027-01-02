@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import asyncio
+import ctypes
 import fractions
 import logging
+import sys
 import threading
 import time
 from typing import Any, Awaitable, Callable
@@ -12,6 +14,61 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 logger = logging.getLogger("controlx.streaming")
+
+
+class _WinPoint(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+
+def _get_os_cursor_pos() -> tuple[float, float] | None:
+    """Return current OS mouse cursor coordinates (x, y) on Windows or macOS."""
+    try:
+        if sys.platform == "win32":
+            pt = _WinPoint()
+            if ctypes.windll.user32.GetCursorPos(ctypes.byref(pt)):
+                return float(pt.x), float(pt.y)
+        elif sys.platform == "darwin":
+            import Quartz  # type: ignore
+
+            ev = Quartz.CGEventCreate(None)
+            loc = Quartz.CGEventGetLocation(ev)
+            return float(loc.x), float(loc.y)
+    except Exception:
+        pass
+    return None
+
+
+def _draw_cursor_overlay(
+    img: Image.Image,
+    mon: dict[str, Any],
+    target_w: int,
+    target_h: int,
+) -> None:
+    """Draw a crisp outlined OS pointer arrow onto the captured display frame."""
+    pos = _get_os_cursor_pos()
+    if pos is None:
+        return
+    cx, cy = pos
+    left = float(mon.get("left", 0))
+    top = float(mon.get("top", 0))
+    width = float(mon.get("width", target_w) or target_w)
+    height = float(mon.get("height", target_h) or target_h)
+    if cx < left or cy < top or cx > left + width or cy > top + height:
+        return
+    px = (cx - left) * (target_w / max(1.0, width))
+    py = (cy - top) * (target_h / max(1.0, height))
+    s = max(0.85, min(1.5, target_h / 720.0))
+    pts = [
+        (px, py),
+        (px, py + 18 * s),
+        (px + 4.5 * s, py + 13.8 * s),
+        (px + 8.5 * s, py + 21 * s),
+        (px + 11.2 * s, py + 19.6 * s),
+        (px + 7.2 * s, py + 12.6 * s),
+        (px + 13.2 * s, py + 12.6 * s),
+    ]
+    draw = ImageDraw.Draw(img)
+    draw.polygon(pts, fill=(255, 255, 255), outline=(14, 16, 20))
 
 try:
     from aiortc import RTCPeerConnection, RTCSessionDescription, VideoStreamTrack
@@ -151,11 +208,13 @@ class ScreenCaptureTrack(VideoStreamTrack):  # type: ignore[misc]
                 sct = self._get_thread_sct()
                 monitors = sct.monitors
                 mon_idx = self.monitor_id if self.monitor_id < len(monitors) else 1
-                raw = sct.grab(monitors[mon_idx])
+                mon = monitors[mon_idx]
+                raw = sct.grab(mon)
                 img = Image.frombytes("RGB", raw.size, raw.bgra, "raw", "BGRX")
                 target_w, target_h = _fit_even_dimensions(img.width, img.height, max_w, max_h)
                 if img.size != (target_w, target_h):
                     img = img.resize((target_w, target_h), Image.Resampling.BILINEAR)
+                _draw_cursor_overlay(img, mon, target_w, target_h)
                 return np.asarray(img)
             except Exception as exc:
                 logger.warning("Screen capture failed, falling back to headless frame: %s", exc)

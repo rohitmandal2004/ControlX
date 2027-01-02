@@ -13,11 +13,47 @@ export const TouchpadPage: React.FC = () => {
   const [dragLocked, setDragLocked] = useState(false);
   const dragLockedRef = useRef(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [gestureHint, setGestureHint] = useState('1-finger move · 2-finger scroll & pinch · 3-finger swipe');
+  const [gestureHint, setGestureHint] = useState('1-finger move · double-tap-hold drag · 2-finger scroll');
   const gestureHintRef = useRef(gestureHint);
 
   // Direct DOM ref for touch indicator — ZERO React re-renders during finger movement!
   const dotRef = useRef<HTMLDivElement | null>(null);
+  const momentumRef = useRef<{ vx: number; vy: number; rafId: number | null }>({
+    vx: 0,
+    vy: 0,
+    rafId: null,
+  });
+
+  const stopMomentum = () => {
+    const m = momentumRef.current;
+    if (m.rafId !== null) {
+      cancelAnimationFrame(m.rafId);
+      m.rafId = null;
+    }
+    m.vx = 0;
+    m.vy = 0;
+  };
+
+  const startMomentum = (vx: number, vy: number) => {
+    stopMomentum();
+    if (Math.hypot(vx, vy) < 1.1) return;
+    momentumRef.current.vx = Math.max(-28, Math.min(28, vx));
+    momentumRef.current.vy = Math.max(-28, Math.min(28, vy));
+    const tick = () => {
+      const m = momentumRef.current;
+      m.vx *= 0.9;
+      m.vy *= 0.9;
+      if (Math.hypot(m.vx, m.vy) < 0.25) {
+        m.rafId = null;
+        m.vx = 0;
+        m.vy = 0;
+        return;
+      }
+      sendFast('mouse.scroll', { dx: m.vx, dy: m.vy });
+      m.rafId = requestAnimationFrame(tick);
+    };
+    momentumRef.current.rafId = requestAnimationFrame(tick);
+  };
 
   const setHintIfChanged = (next: string) => {
     if (gestureHintRef.current !== next) {
@@ -32,7 +68,8 @@ export const TouchpadPage: React.FC = () => {
 
   useEffect(() => {
     return () => {
-      if (dragLockedRef.current) {
+      stopMomentum();
+      if (dragLockedRef.current || touchState.current.tapHoldDragging) {
         sendCommand('mouse.drag', { state: 'end', button: 'left' }).catch(() => {});
       }
     };
@@ -44,6 +81,8 @@ export const TouchpadPage: React.FC = () => {
     startTime: number;
     lastTapTime: number;
     moved: boolean;
+    tapHoldPending: boolean;
+    tapHoldDragging: boolean;
     lastX: number;
     lastY: number;
     lastMidX: number;
@@ -56,6 +95,8 @@ export const TouchpadPage: React.FC = () => {
     accumDy: number;
     accumScrollX: number;
     accumScrollY: number;
+    velScrollX: number;
+    velScrollY: number;
     accumZoom: number;
     rafId: number | null;
     padRect: DOMRect | null;
@@ -65,6 +106,8 @@ export const TouchpadPage: React.FC = () => {
     startTime: 0,
     lastTapTime: 0,
     moved: false,
+    tapHoldPending: false,
+    tapHoldDragging: false,
     lastX: 0,
     lastY: 0,
     lastMidX: 0,
@@ -77,6 +120,8 @@ export const TouchpadPage: React.FC = () => {
     accumDy: 0,
     accumScrollX: 0,
     accumScrollY: 0,
+    velScrollX: 0,
+    velScrollY: 0,
     accumZoom: 0,
     rafId: null,
     padRect: null,
@@ -91,7 +136,7 @@ export const TouchpadPage: React.FC = () => {
       const dy = st.accumDy;
       st.accumDx = 0;
       st.accumDy = 0;
-      if (dragLockedRef.current) {
+      if (dragLockedRef.current || st.tapHoldDragging) {
         sendFast('mouse.drag', { state: 'move', dx, dy });
       } else {
         sendFast('mouse.move', { dx, dy });
@@ -134,6 +179,7 @@ export const TouchpadPage: React.FC = () => {
   };
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    stopMomentum();
     const st = touchState.current;
     st.padRect = e.currentTarget.getBoundingClientRect();
     st.activeCount = e.touches.length;
@@ -143,11 +189,17 @@ export const TouchpadPage: React.FC = () => {
       moveDotDirect(e.touches[0].clientX, e.touches[0].clientY, true);
     }
     if (e.touches.length === 1) {
-      st.startTime = Date.now();
+      const now = Date.now();
+      st.startTime = now;
       st.moved = false;
+      st.tapHoldPending = !dragLockedRef.current && now - st.lastTapTime < 260;
+      st.tapHoldDragging = false;
       st.lastX = e.touches[0].clientX;
       st.lastY = e.touches[0].clientY;
     } else if (e.touches.length === 2) {
+      st.tapHoldPending = false;
+      st.velScrollX = 0;
+      st.velScrollY = 0;
       st.lastMidX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
       st.lastMidY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
       st.lastPinchDist = Math.hypot(
@@ -174,6 +226,12 @@ export const TouchpadPage: React.FC = () => {
       st.lastY = e.touches[0].clientY;
       if (Math.hypot(dx, dy) > 1.5) {
         st.moved = true;
+        if (st.tapHoldPending && !st.tapHoldDragging) {
+          st.tapHoldDragging = true;
+          haptic(14);
+          sendCommand('mouse.drag', { state: 'start', button: 'left' }).catch(() => {});
+          setHintIfChanged('Tap-hold dragging');
+        }
       }
       const speed = Math.hypot(dx, dy);
       const accelFactor = touchpadPrefs.acceleration ? 1 + Math.min(2.2, speed * 0.045) : 1;
@@ -207,8 +265,12 @@ export const TouchpadPage: React.FC = () => {
         // Natural/reverse scroll (naturalScroll=true): drag up (dy<0) -> Win32 negative wheel -> scrolls page DOWN.
         const vDir = touchpadPrefs.naturalScroll ? 1 : -1;
         const hDir = touchpadPrefs.naturalScroll ? -1 : 1;
-        st.accumScrollX += dx * 0.6 * hDir;
-        st.accumScrollY += dy * 0.8 * vDir;
+        const sx = dx * 0.6 * hDir;
+        const sy = dy * 0.8 * vDir;
+        st.accumScrollX += sx;
+        st.accumScrollY += sy;
+        st.velScrollX = st.velScrollX * 0.55 + sx * 0.45;
+        st.velScrollY = st.velScrollY * 0.55 + sy * 0.45;
         scheduleFlush();
         setHintIfChanged(dy * vDir < 0 ? 'Scrolling down' : 'Scrolling up');
       }
@@ -247,6 +309,24 @@ export const TouchpadPage: React.FC = () => {
     }
     moveDotDirect(0, 0, false);
 
+    if (st.tapHoldDragging) {
+      st.tapHoldDragging = false;
+      st.tapHoldPending = false;
+      st.lastTapTime = 0;
+      sendCommand('mouse.drag', { state: 'end', button: 'left' }).catch(() => {});
+      setHintIfChanged('Dropped');
+      st.activeCount = 0;
+      st.maxCount = 0;
+      return;
+    }
+
+    if (st.maxCount === 2 && st.moved && Math.hypot(st.velScrollX, st.velScrollY) > 1.1) {
+      startMomentum(st.velScrollX, st.velScrollY);
+    }
+    st.velScrollX = 0;
+    st.velScrollY = 0;
+    st.tapHoldPending = false;
+
     const elapsed = Date.now() - st.startTime;
     if (!st.moved && elapsed < 260) {
       if (st.maxCount === 2) {
@@ -267,11 +347,14 @@ export const TouchpadPage: React.FC = () => {
   };
 
   const scrollStripLastY = useRef<number | null>(null);
+  const scrollStripVelY = useRef<number>(0);
   const scrollThumbRef = useRef<HTMLDivElement | null>(null);
 
   const handleScrollStripStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    stopMomentum();
     if (e.touches.length === 0) return;
     scrollStripLastY.current = e.touches[0].clientY;
+    scrollStripVelY.current = 0;
     if (scrollThumbRef.current) {
       scrollThumbRef.current.style.opacity = '1';
       const rect = e.currentTarget.getBoundingClientRect();
@@ -294,7 +377,9 @@ export const TouchpadPage: React.FC = () => {
 
     if (Math.abs(dy) >= 0.8) {
       // Dedicated scrollbar strip always moves with the thumb: drag down (dy>0) -> negative Win32 wheel -> scrolls DOWN
-      touchState.current.accumScrollY -= dy * 1.15;
+      const sy = -dy * 1.15;
+      touchState.current.accumScrollY += sy;
+      scrollStripVelY.current = scrollStripVelY.current * 0.55 + sy * 0.45;
       scheduleFlush();
       setHintIfChanged(dy > 0 ? 'Scrolling down' : 'Scrolling up');
     }
@@ -302,6 +387,10 @@ export const TouchpadPage: React.FC = () => {
 
   const handleScrollStripEnd = () => {
     scrollStripLastY.current = null;
+    if (Math.abs(scrollStripVelY.current) > 1.2) {
+      startMomentum(0, scrollStripVelY.current);
+    }
+    scrollStripVelY.current = 0;
     if (scrollThumbRef.current) {
       scrollThumbRef.current.style.opacity = '0.35';
     }

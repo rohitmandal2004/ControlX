@@ -137,6 +137,58 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public boolean sendWakeOnLan(final String macAddress) {
+            if (macAddress == null) return false;
+            String clean = macAddress.replaceAll("[^0-9A-Fa-f]", "");
+            if (clean.length() != 12) return false;
+            byte[] macBytes = new byte[6];
+            for (int i = 0; i < 6; i++) {
+                macBytes[i] = (byte) Integer.parseInt(clean.substring(i * 2, i * 2 + 2), 16);
+            }
+            byte[] packet = new byte[6 + 16 * 6];
+            for (int i = 0; i < 6; i++) packet[i] = (byte) 0xFF;
+            for (int i = 6; i < packet.length; i += 6) {
+                System.arraycopy(macBytes, 0, packet, i, 6);
+            }
+            DatagramSocket socket = null;
+            try {
+                socket = new DatagramSocket();
+                socket.setBroadcast(true);
+                Set<InetAddress> targets = new HashSet<>();
+                targets.add(InetAddress.getByName("255.255.255.255"));
+                try {
+                    Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
+                    while (ifaces != null && ifaces.hasMoreElements()) {
+                        NetworkInterface iface = ifaces.nextElement();
+                        if (!iface.isUp() || iface.isLoopback()) continue;
+                        for (InterfaceAddress addr : iface.getInterfaceAddresses()) {
+                            InetAddress bcast = addr.getBroadcast();
+                            if (bcast != null) targets.add(bcast);
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+                for (InetAddress target : targets) {
+                    try {
+                        socket.send(new DatagramPacket(packet, packet.length, target, 9));
+                        socket.send(new DatagramPacket(packet, packet.length, target, 7));
+                    } catch (Exception ignored) {
+                    }
+                }
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            } finally {
+                if (socket != null) {
+                    try {
+                        socket.close();
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        }
+
+        @JavascriptInterface
         public String discoverLaptops(int timeoutMs) {
             int clampedTimeout = Math.max(400, Math.min(timeoutMs, 2500));
             JSONArray results = new JSONArray();

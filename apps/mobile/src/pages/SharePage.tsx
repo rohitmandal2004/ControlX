@@ -22,7 +22,7 @@ import {
   uploadFileToLaptop,
 } from '../services/controlxClient';
 import { useHaptics } from '../hooks/useHaptics';
-import { IOSSegmentedControl } from '../components/IOSControls';
+import { IOSSegmentedControl, IOSSwitch } from '../components/IOSControls';
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -31,13 +31,27 @@ function formatBytes(bytes: number): string {
 }
 
 export const SharePage: React.FC = () => {
-  const { connectionConfig, connectionState, sendCommand, touchpadPrefs } = useControlX();
+  const {
+    connectionConfig,
+    connectionState,
+    sendCommand,
+    touchpadPrefs,
+    updateTouchpadPrefs,
+    liveLaptopClipboard,
+  } = useControlX();
   const haptic = useHaptics(touchpadPrefs.haptics);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [clipText, setClipText] = useState('');
   const [laptopClip, setLaptopClip] = useState<string | null>(null);
   const [clipStatus, setClipStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (liveLaptopClipboard) {
+      setLaptopClip(liveLaptopClipboard);
+      setClipStatus('Live synced from laptop clipboard');
+    }
+  }, [liveLaptopClipboard]);
 
   const [uploading, setUploading] = useState(false);
   const [uploadLabel, setUploadLabel] = useState('');
@@ -230,6 +244,24 @@ export const SharePage: React.FC = () => {
           >
             Paste from Phone
           </button>
+        </div>
+
+        <div className="flex items-center justify-between rounded-[14px] border border-white/[0.07] bg-[#222226] px-3.5 py-2.5">
+          <div className="min-w-0 pr-3">
+            <div className="text-[13px] font-semibold text-white">Auto-Sync Laptop Clipboard</div>
+            <div className="text-[11px] text-white/48">
+              Automatically push copied text from your laptop to this phone
+            </div>
+          </div>
+          <IOSSwitch
+            checked={Boolean(touchpadPrefs.autoClipboardSync)}
+            onChange={(v) => {
+              haptic(10);
+              updateTouchpadPrefs({ autoClipboardSync: v });
+              setClipStatus(v ? 'Auto-sync enabled — copy on laptop to push here' : 'Auto-sync paused');
+            }}
+            ariaLabel="Auto-Sync Laptop Clipboard"
+          />
         </div>
 
         <textarea

@@ -176,6 +176,8 @@ class InputController:
         self._drag_button = "left"
         self._rem_x = 0.0
         self._rem_y = 0.0
+        self._scroll_rem_x = 0.0
+        self._scroll_rem_y = 0.0
         # Virtual state for headless testing / diagnostics
         self._virtual_x = 960.0
         self._virtual_y = 540.0
@@ -307,21 +309,33 @@ class InputController:
         return {"button": btn, "double": double}
 
     def scroll(self, dx: float = 0.0, dy: float = 0.0) -> dict[str, Any]:
+        # Carry sub-pixel scroll remainder so slow precision scrolling never drops fractional deltas
+        total_x = dx * 12.0 + self._scroll_rem_x
+        total_y = dy * 12.0 + self._scroll_rem_y
+        wx = int(round(total_x))
+        wy = int(round(total_y))
+        self._scroll_rem_x = total_x - wx
+        self._scroll_rem_y = total_y - wy
+        if abs(dx) < 0.01 and abs(self._scroll_rem_x) < 0.25:
+            self._scroll_rem_x = 0.0
+        if abs(dy) < 0.01 and abs(self._scroll_rem_y) < 0.25:
+            self._scroll_rem_y = 0.0
+
         ix = int(round(dx))
         iy = int(round(dy))
         if self._use_win32:
             events: list[Any] = []
-            if iy != 0:
-                # Positive dy scrolls up in Win32 (WHEEL_DELTA = 120)
-                wheel_delta = max(-1200, min(1200, iy * 12))
+            if wy != 0:
+                # Positive wy scrolls up in Win32 (WHEEL_DELTA = 120)
+                wheel_delta = max(-1200, min(1200, wy))
                 events.append(
                     INPUT(
                         type=INPUT_MOUSE,
                         mi=MOUSEINPUT(0, 0, wheel_delta & 0xFFFFFFFF, MOUSEEVENTF_WHEEL, 0, None),
                     )
                 )
-            if ix != 0:
-                hwheel_delta = max(-1200, min(1200, ix * 12))
+            if wx != 0:
+                hwheel_delta = max(-1200, min(1200, wx))
                 events.append(
                     INPUT(
                         type=INPUT_MOUSE,
@@ -331,13 +345,15 @@ class InputController:
             if events:
                 self._send_win32_inputs(*events)
         elif self._use_macos:
-            if ix != 0 or iy != 0:
+            mac_x = int(round(wx * 0.5))
+            mac_y = int(round(wy * 0.5))
+            if mac_x != 0 or mac_y != 0:
                 ev = _Quartz.CGEventCreateScrollWheelEvent(
                     None,
                     _Quartz.kCGScrollEventUnitPixel,
                     2,
-                    max(-300, min(300, iy * 6)),
-                    max(-300, min(300, ix * 6)),
+                    max(-300, min(300, mac_y)),
+                    max(-300, min(300, mac_x)),
                 )
                 _Quartz.CGEventPost(_Quartz.kCGHIDEventTap, ev)
         else:

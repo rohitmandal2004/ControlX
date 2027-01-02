@@ -11,6 +11,7 @@ interface ControlXNativeBridge {
   setVolumeKeysEnabled?: (enabled: boolean) => void;
   finishApp?: () => void;
   downloadFile?: (url: string, filename: string, token: string) => boolean;
+  sendWakeOnLan?: (macAddress: string) => boolean;
   discoverLaptops?: (timeoutMs: number) => string;
 }
 
@@ -45,6 +46,14 @@ export function setNativeVolumeKeysEnabled(enabled: boolean): void {
 export function nativeDownloadFile(url: string, filename: string, token: string): boolean {
   try {
     return Boolean(window.ControlXNative?.downloadFile?.(url, filename, token));
+  } catch {
+    return false;
+  }
+}
+
+export function sendNativeWakeOnLan(macAddress: string): boolean {
+  try {
+    return Boolean(window.ControlXNative?.sendWakeOnLan?.(macAddress));
   } catch {
     return false;
   }

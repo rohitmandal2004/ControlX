@@ -5,7 +5,9 @@ import asyncio
 import ipaddress
 import json
 import logging
+import re
 import socket
+import uuid
 from typing import Any
 
 import psutil
@@ -119,13 +121,43 @@ def detect_network_interfaces() -> dict[str, Any]:
         except ValueError:
             pass
 
+    # Detect primary physical MAC address for Wake-on-LAN
+    primary_lan = lan_ips[0] if lan_ips else None
+    primary_mac: str | None = None
+    mac_re = re.compile(r"^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$")
+    af_link = getattr(psutil, "AF_LINK", -1)
+    for iface_name, iface_addrs in addrs.items():
+        if iface_name in stats and not stats[iface_name].isup:
+            continue
+        lower_name = iface_name.lower()
+        if any(hint in lower_name for hint in VIRTUAL_ADAPTER_HINTS):
+            continue
+        has_primary = any(snic.family == socket.AF_INET and snic.address == primary_lan for snic in iface_addrs)
+        for snic in iface_addrs:
+            if snic.family == af_link and snic.address and mac_re.match(snic.address):
+                norm_mac = snic.address.replace("-", ":").upper()
+                if norm_mac != "00:00:00:00:00:00":
+                    if has_primary:
+                        primary_mac = norm_mac
+                        break
+                    if primary_mac is None:
+                        primary_mac = norm_mac
+        if has_primary and primary_mac:
+            break
+
+    if primary_mac is None:
+        node = uuid.getnode()
+        if (node >> 40) % 2 == 0:
+            primary_mac = ":".join(f"{(node >> shift) & 0xFF:02X}" for shift in range(40, -1, -8))
+
     return {
         "lan_ips": lan_ips,
         "tailscale_ips": tailscale_ips,
         "wireguard_ips": wireguard_ips,
-        "primary_lan_ip": lan_ips[0] if lan_ips else None,
+        "primary_lan_ip": primary_lan,
         "primary_tailscale_ip": tailscale_ips[0] if tailscale_ips else None,
         "primary_wireguard_ip": wireguard_ips[0] if wireguard_ips else None,
+        "mac_address": primary_mac,
         "remote_ready": bool(tailscale_ips or wireguard_ips),
     }
 

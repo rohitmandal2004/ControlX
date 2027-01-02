@@ -1,7 +1,7 @@
 ; Inno Setup 6 script for single-file Click-It-Setup.exe Windows Installer (multi-user safe)
 #define MyAppName "Click-It"
 #ifndef MyAppVersion
-#define MyAppVersion "1.2.6"
+#define MyAppVersion "1.2.7"
 #endif
 #define MyAppPublisher "Click-It"
 #define MyAppExeName "ControlXAgent.exe"

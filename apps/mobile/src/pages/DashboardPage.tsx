@@ -16,10 +16,12 @@ import {
   Share2,
   Download,
   Plus,
+  Zap,
 } from 'lucide-react';
 import { ScreenId, useControlX } from '../contexts/ControlXContext';
 import { renderHostOsLogo, TailscaleLogo } from '../components/BrandIcons';
 import { useAppUpdate } from '../hooks/useAppUpdate';
+import { hasNativeAndroidBridge, sendNativeWakeOnLan } from '../services/nativeBridge';
 
 const CONTROLS: Array<{
   id: ScreenId;
@@ -102,6 +104,17 @@ export const DashboardPage: React.FC = () => {
   } = useControlX();
   const updateInfo = useAppUpdate();
   const [showSwitcher, setShowSwitcher] = useState(false);
+  const [wakeStatus, setWakeStatus] = useState<string | null>(null);
+
+  const handleWakeLaptop = () => {
+    const mac = connectionConfig?.macAddress;
+    if (!mac || !connectionConfig) return;
+    const sent = sendNativeWakeOnLan(mac);
+    setWakeStatus(sent ? `Wake signal sent to ${mac} — reconnecting...` : 'Wake-on-LAN requires the Android app on local Wi-Fi.');
+    if (sent) {
+      window.setTimeout(() => saveAndConnect(connectionConfig), 2200);
+    }
+  };
 
   const isConnected = connectionState === 'connected';
   const laptopName = telemetry?.hostname || session?.laptop_name || connectionConfig?.laptopName || 'Windows Laptop';
@@ -185,14 +198,27 @@ export const DashboardPage: React.FC = () => {
               <span>Disconnect</span>
             </button>
           ) : connectionConfig ? (
-            <button
-              type="button"
-              onClick={() => saveAndConnect(connectionConfig)}
-              className="ios-btn-primary ios-press inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>Connect</span>
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {connectionConfig.macAddress && hasNativeAndroidBridge() && (
+                <button
+                  type="button"
+                  onClick={handleWakeLaptop}
+                  className="ios-glass-pill ios-press inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full px-3 text-[12px] font-semibold text-[#FFD60A]"
+                  title={`Wake-on-LAN (${connectionConfig.macAddress})`}
+                >
+                  <Zap className="h-3.5 w-3.5" />
+                  <span>Wake</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => saveAndConnect(connectionConfig)}
+                className="ios-btn-primary ios-press inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>Connect</span>
+              </button>
+            </div>
           ) : (
             <button
               type="button"
@@ -204,6 +230,12 @@ export const DashboardPage: React.FC = () => {
             </button>
           )}
         </div>
+
+        {wakeStatus && !isConnected && (
+          <div className="mt-3 rounded-[12px] border border-[#FFD60A]/25 bg-[#FFD60A]/10 px-3 py-2 text-[12px] text-[#FFE875]">
+            {wakeStatus}
+          </div>
+        )}
 
         {/* 3-Column Live Telemetry Strip */}
         <div className="mt-4 grid grid-cols-3 gap-2">

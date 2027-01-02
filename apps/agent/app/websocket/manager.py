@@ -1,6 +1,7 @@
 """Authenticated WebSocket session manager and command dispatcher."""
 from __future__ import annotations
 
+import asyncio
 import logging
 import secrets
 import socket
@@ -51,6 +52,7 @@ class ActiveSession:
     client_ip: str
     network_mode: str
     websocket: WebSocket
+    clipboard_watch: bool = False
 
 
 class WebSocketManager:
@@ -74,6 +76,34 @@ class WebSocketManager:
         self.presentation_ctrl = presentation_ctrl
         self.stream_mgr = stream_mgr
         self.sessions: dict[str, ActiveSession] = {}
+        self._clip_task: asyncio.Task[None] | None = None
+        self._last_pushed_clip: str | None = None
+
+    def _ensure_clipboard_watcher(self) -> None:
+        any_watching = any(s.clipboard_watch for s in self.sessions.values())
+        if any_watching and (self._clip_task is None or self._clip_task.done()):
+            self._last_pushed_clip = self.clipboard_ctrl.get_text().get("text", "")
+            self._clip_task = asyncio.create_task(self._clipboard_watch_loop())
+        elif not any_watching and self._clip_task and not self._clip_task.done():
+            self._clip_task.cancel()
+            self._clip_task = None
+
+    async def _clipboard_watch_loop(self) -> None:
+        try:
+            while any(s.clipboard_watch for s in self.sessions.values()):
+                await asyncio.sleep(1.2)
+                current = self.clipboard_ctrl.get_text().get("text", "")
+                if current and current != self._last_pushed_clip:
+                    self._last_pushed_clip = current
+                    payload = make_event("clipboard.changed", {"text": current, "length": len(current)})
+                    for sess in list(self.sessions.values()):
+                        if sess.clipboard_watch:
+                            try:
+                                await sess.websocket.send_json(payload)
+                            except Exception:
+                                pass
+        except asyncio.CancelledError:
+            pass
 
     def active_session_count(self) -> int:
         return len(self.sessions)
@@ -181,6 +211,7 @@ class WebSocketManager:
         finally:
             if session_id in self.sessions:
                 self.sessions.pop(session_id, None)
+                self._ensure_clipboard_watcher()
                 await self.stream_mgr.stop_session(session_id)
                 self.security.record_disconnection(session_id, reason=close_reason)
                 logger.info("Session %s closed (%s)", session_id, close_reason)
@@ -300,8 +331,15 @@ class WebSocketManager:
         if t == "clipboard.get":
             return make_ack(cmd.request_id, self.clipboard_ctrl.get_text())
         if t == "clipboard.set":
-            res = self.clipboard_ctrl.set_text(str(p.get("text", "")), paste=bool(p.get("paste", False)))
+            txt = str(p.get("text", ""))
+            self._last_pushed_clip = txt
+            res = self.clipboard_ctrl.set_text(txt, paste=bool(p.get("paste", False)))
             return make_ack(cmd.request_id, res)
+        if t == "clipboard.watch":
+            enabled = bool(p.get("enabled", False))
+            session.clipboard_watch = enabled
+            self._ensure_clipboard_watcher()
+            return make_ack(cmd.request_id, {"watching": enabled})
 
         # Media
         if t == "media.action":
