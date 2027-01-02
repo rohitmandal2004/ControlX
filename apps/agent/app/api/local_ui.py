@@ -42,7 +42,7 @@ def render_qr_svg(data: str) -> str:
             f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" '
             f'shape-rendering="crispEdges" role="img" aria-label="ControlX Pairing QR Code">'
             f'<rect width="{size}" height="{size}" fill="#ffffff"/>'
-            f'<path d="{path_d}" fill="#0a0d0c"/>'
+            f'<path d="{path_d}" fill="#141311"/>'
             f"</svg>"
         )
     except Exception:
@@ -197,279 +197,858 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f5f0e6" />
   <link rel="icon" type="image/png" href="/icon-192.png?v=3" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Playfair+Display:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Playfair+Display:ital,wght@1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <title>Click-It — Connect Your Phone</title>
   <style>
     :root {
-      --bg: #000000;
-      --surface: #1C1C1E;
-      --elevated: #2C2C2E;
-      --border: rgba(255, 255, 255, 0.09);
-      --text: #FFFFFF;
-      --muted: rgba(235, 235, 245, 0.62);
-      --blue: #0A84FF;
-      --green: #30D158;
-      --red: #FF453A;
+      --bg: #faf8f3;
+      --surface: #f2eee6;
+      --surface-2: #e8e2d7;
+      --card-white: #fffdf9;
+      --ink: #141311;
+      --ink-2: #524d46;
+      --ink-3: #7e786e;
+      --border: rgba(20, 19, 17, 0.09);
+      --border-strong: rgba(20, 19, 17, 0.17);
+      --blue: #0a84ff;
+      --green: #16a34a;
+      --red: #dc2626;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     }
-    * { box-sizing: border-box; }
-    body {
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
       margin: 0;
+      padding: 0;
       min-height: 100vh;
-      background-color: var(--bg);
-      color: var(--text);
+    }
+
+    body {
+      background:
+        radial-gradient(64% 58% at 14% 12%, rgba(255, 251, 240, 0.96) 0%, rgba(246, 239, 226, 0) 68%),
+        radial-gradient(56% 52% at 88% 20%, rgba(210, 217, 222, 0.56) 0%, rgba(246, 239, 226, 0) 68%),
+        radial-gradient(52% 48% at 72% 84%, rgba(247, 232, 205, 0.58) 0%, rgba(250, 248, 243, 0) 70%),
+        linear-gradient(180deg, #ede7dc 0%, #f5f0e7 46%, #f8f5ee 78%, #faf8f3 100%);
+      color: var(--ink);
       font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      line-height: 1.5;
       display: flex;
-      justify-content: center;
+      flex-direction: column;
+    }
+
+    h1, h2, h3, .qr-title, .tunnel-title {
+      font-family: "Space Grotesk", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .mono {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    /* Sticky Sunlit Translucent Top Bar (matches landing page) */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(250, 247, 240, 0.84);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(20, 19, 17, 0.06);
+    }
+
+    .topbar-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 13px 20px;
+      display: flex;
       align-items: center;
-      padding: 24px 16px;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
     }
-    .wrap { width: 100%; max-width: 840px; }
-    header {
-      display: flex; align-items: center; justify-content: space-between; gap: 14px;
-      margin-bottom: 20px; flex-wrap: wrap;
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
     }
-    .brand { display: flex; align-items: center; gap: 14px; }
-    .logo {
-      width: 74px; height: 74px; display: block; flex-shrink: 0;
-      filter: drop-shadow(0 8px 20px rgba(0,0,0,0.58));
+
+    .brand-logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
+      display: block;
+      flex-shrink: 0;
+      filter: drop-shadow(0 4px 12px rgba(20, 18, 14, 0.13));
     }
-    .logo img { width: 100%; height: 100%; display: block; border-radius: 17px; }
-    h1 {
-      margin: 0; font-family: "Playfair Display", Georgia, serif;
-      font-style: italic; font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1;
+
+    .brand-copy {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      min-width: 0;
     }
-    .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
-    .pill {
-      display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px;
+
+    .brand-name {
+      font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-weight: 700;
+      font-size: 26px;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      padding-right: 3px;
+    }
+
+    .host-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 11px;
       border-radius: 999px;
-      background: linear-gradient(180deg, rgba(255,255,255,0.11) 0%, rgba(255,255,255,0.04) 100%);
-      border: 0.5px solid rgba(255,255,255,0.16);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 6px 18px rgba(0,0,0,0.35);
-      font-size: 13px; font-weight: 600;
+      background: rgba(255, 253, 249, 0.78);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-2);
     }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.3); }
-    .dot.live { background: var(--green); }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(255, 253, 249, 0.90);
+      border: 1px solid var(--border);
+      box-shadow: 0 6px 18px rgba(34, 28, 18, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ink-3);
+      flex-shrink: 0;
+      transition: background-color 180ms ease, box-shadow 180ms ease;
+    }
+
+    .dot.live {
+      background: var(--green);
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+    }
+
+    /* Main Container */
+    .main {
+      width: 100%;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 34px 20px 28px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
     .connected-banner {
-      display: none; align-items: center; justify-content: space-between; gap: 12px;
-      margin-bottom: 18px; padding: 14px 18px; border-radius: 16px;
-      background: rgba(48, 209, 88, 0.14); border: 1px solid rgba(48, 209, 88, 0.32);
-      color: #D8FFE4; font-size: 14px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding: 13px 18px;
+      border-radius: 16px;
+      background: rgba(22, 163, 74, 0.09);
+      border: 1px solid rgba(22, 163, 74, 0.24);
+      color: #166534;
+      font-size: 13.5px;
+      box-shadow: 0 8px 20px rgba(22, 163, 74, 0.06);
     }
+
     .connected-banner.show { display: flex; }
-    .grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 18px; }
-    @media (max-width: 740px) { .grid { grid-template-columns: 1fr; } }
-    .card {
-      background: linear-gradient(180deg, #202023 0%, #19191C 100%);
-      border: 0.5px solid rgba(255,255,255,0.1);
-      box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.12), 0 12px 32px rgba(0,0,0,0.45);
-      border-radius: 22px;
-      padding: 24px;
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+      gap: 20px;
+      align-items: stretch;
     }
-    .step-bar {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px;
-      border-radius: 12px; background: rgba(118,118,128,0.24); margin-bottom: 16px;
+
+    @media (max-width: 820px) {
+      .grid { grid-template-columns: minmax(0, 1fr); }
+      .main { padding: 22px 16px 24px; }
     }
-    .step-btn {
-      padding: 10px 12px; border-radius: 9px; border: none; background: transparent;
-      color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer;
-      transition: background-color 140ms ease, color 140ms ease;
+
+    .hub-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 26px;
+      box-shadow: 0 20px 52px rgba(34, 28, 18, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+      display: flex;
+      flex-direction: column;
     }
-    .step-btn.active {
-      background: var(--blue); color: #FFFFFF;
-      box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.28), 0 2px 8px rgba(10,132,255,0.28);
+
+    /* Glassmorphism Pill Tracks (matches landing page .platform-tabs) */
+    .step-bar, .tabs {
+      display: grid;
+      gap: 5px;
+      padding: 5px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255, 254, 251, 0.78) 0%, rgba(240, 235, 225, 0.65) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 6px 18px rgba(32, 26, 18, 0.06), 0 0 0 1px rgba(20, 19, 17, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      margin-bottom: 18px;
     }
-    .qr-title { text-align: center; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; margin: 4px 0 6px; }
-    .qr-desc { text-align: center; font-size: 13px; color: var(--muted); margin: 0 0 14px; line-height: 1.45; }
-    .qr-box {
-      background: #ffffff; border-radius: 18px; padding: 14px; width: 236px; height: 236px;
-      margin: 0 auto 14px; display: flex; align-items: center; justify-content: center;
-      color: #000; font-size: 13px; font-weight: 600;
-    }
-    .qr-box svg { width: 100%; height: 100%; display: block; }
-    .url-box {
-      padding: 10px 14px; border-radius: 12px; background: #121214;
-      border: 1px solid var(--border); font-family: ui-monospace, "SF Mono", Consolas, monospace;
-      font-size: 12px; color: rgba(255,255,255,0.85); word-break: break-all; text-align: center;
-    }
-    .pin-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      background: var(--elevated); border-radius: 14px; padding: 12px 14px; margin-top: 12px;
-    }
-    .pin {
-      font-family: ui-monospace, "SF Mono", Consolas, monospace; font-variant-numeric: tabular-nums;
-      font-size: 26px; font-weight: 700; letter-spacing: 0.24em; color: var(--blue);
-    }
-    .ttl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .step-bar { grid-template-columns: 1fr 1fr; }
+
     .tabs {
-      display: flex; gap: 3px; margin-bottom: 12px; padding: 3px;
-      border-radius: 10px; background: var(--elevated);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      border-radius: 18px;
+      margin-bottom: 16px;
     }
+
+    .step-btn, .tab {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 38px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 0;
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 13px;
+      font-weight: 600;
+      transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+    }
+
     .tab {
-      flex: 1; padding: 7px 10px; border-radius: 8px; border: none;
-      background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer;
+      flex: 1 1 auto;
+      min-height: 34px;
+      font-size: 12.5px;
+      padding: 0 12px;
+      white-space: nowrap;
     }
-    .tab.active { background: #3A3A3C; color: #fff; }
-    button.btn {
-      padding: 9px 16px; border-radius: 999px;
-      border: 0.5px solid rgba(255,255,255,0.16);
-      background: linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.05) 100%);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 4px 12px rgba(0,0,0,0.3);
-      color: var(--text); font-size: 13px; font-weight: 600;
-      cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease;
+
+    .step-btn:hover:not(.active), .tab:hover:not(.active) {
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.55);
     }
-    button.btn.primary {
-      background: linear-gradient(180deg, #1E90FF 0%, #0A84FF 100%);
-      border-color: rgba(255,255,255,0.24);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.34), 0 6px 18px rgba(10,132,255,0.32);
-      color: #fff; width: 100%; padding: 12px 18px; margin-top: 12px;
+
+    .step-btn.active, .tab.active {
+      background: linear-gradient(180deg, rgba(46, 43, 39, 0.90) 0%, rgba(18, 17, 15, 0.96) 100%);
+      color: #fffdf9;
+      box-shadow: 0 4px 12px rgba(20, 18, 14, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.24);
     }
-    button.btn.danger {
-      background: linear-gradient(180deg, rgba(255,69,58,0.24) 0%, rgba(255,69,58,0.14) 100%);
-      border-color: rgba(255,69,58,0.35);
-      color: #FF6961;
+
+    /* QR Stage */
+    .qr-title {
+      text-align: center;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      margin: 4px 0 6px;
     }
-    .guide-step {
-      display: flex; gap: 12px; align-items: flex-start; padding: 12px;
-      border-radius: 14px; background: var(--elevated); margin-bottom: 10px;
+
+    .qr-desc {
+      text-align: center;
+      font-size: 13.5px;
+      color: var(--ink-2);
+      margin: 0 auto 18px;
+      max-width: 34ch;
+      line-height: 1.5;
     }
-    .num {
-      width: 26px; height: 26px; border-radius: 50%; background: var(--blue); color: #fff;
-      font-size: 13px; font-weight: 700; display: grid; place-items: center; flex-shrink: 0;
+
+    .qr-box {
+      background: #ffffff;
+      border: 1px solid rgba(20, 19, 17, 0.08);
+      border-radius: 22px;
+      padding: 16px;
+      width: 236px;
+      height: 236px;
+      margin: 0 auto 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 18px 40px rgba(34, 28, 18, 0.09);
     }
-    .guide-step h3 { margin: 0 0 3px; font-size: 14px; font-weight: 600; }
-    .guide-step p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
-    .section-h {
-      margin: 18px 0 10px; font-size: 11px; font-weight: 600; text-transform: uppercase;
-      letter-spacing: 0.05em; color: var(--muted);
+
+    .qr-box svg {
+      width: 100%;
+      height: 100%;
+      display: block;
     }
+
+    /* Dark Code/URL Box (matches landing page .code-box) */
+    .code-box {
+      background: #111318;
+      color: #e2e8f0;
+      border-radius: 14px;
+      padding: 11px 12px 11px 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 8px 20px rgba(20, 18, 14, 0.12);
+    }
+
+    .code-box code {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: #f1f5f9;
+      word-break: break-all;
+      line-height: 1.4;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .copy-btn {
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.08) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      flex-shrink: 0;
+      transition: background 140ms ease;
+    }
+
+    .copy-btn:hover {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.12) 100%);
+    }
+
+    /* Liquid-Glass Pill Buttons (exact match to landing page) */
+    .pill-dark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 46px;
+      padding: 0 22px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(46, 43, 39, 0.88) 0%, rgba(18, 17, 15, 0.95) 100%);
+      backdrop-filter: blur(12px) saturate(140%);
+      -webkit-backdrop-filter: blur(12px) saturate(140%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow:
+        0 10px 24px rgba(20, 18, 14, 0.22),
+        0 2px 6px rgba(20, 18, 14, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.28),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.42);
+      color: #fffdf9;
+      font-size: 14px;
+      font-weight: 600;
+      width: 100%;
+      margin-top: 14px;
+      transition: background 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+    }
+
+    .pill-dark:hover {
+      background: linear-gradient(180deg, rgba(58, 54, 49, 0.92) 0%, rgba(24, 22, 19, 0.97) 100%);
+      border-color: rgba(255, 255, 255, 0.28);
+      box-shadow:
+        0 12px 28px rgba(20, 18, 14, 0.28),
+        0 2px 8px rgba(20, 18, 14, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.36),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+    }
+
+    .pill-outline {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 36px;
+      padding: 0 16px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255, 254, 251, 0.82) 0%, rgba(244, 239, 230, 0.62) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow:
+        0 4px 12px rgba(32, 26, 18, 0.07),
+        0 0 0 1px rgba(20, 19, 17, 0.10),
+        inset 0 1px 0 rgba(255, 255, 255, 0.96);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      transition: background 140ms ease, box-shadow 140ms ease;
+    }
+
+    .pill-outline:hover {
+      background: linear-gradient(180deg, rgba(255, 254, 253, 0.98) 0%, rgba(248, 244, 236, 0.84) 100%);
+      box-shadow:
+        0 6px 16px rgba(32, 26, 18, 0.10),
+        0 0 0 1px rgba(20, 19, 17, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 1);
+    }
+
+    .pill-danger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 34px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: rgba(220, 38, 38, 0.08);
+      border: 1px solid rgba(220, 38, 38, 0.22);
+      color: var(--red);
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background 140ms ease, border-color 140ms ease;
+    }
+
+    .pill-danger:hover {
+      background: rgba(220, 38, 38, 0.14);
+      border-color: rgba(220, 38, 38, 0.34);
+    }
+
+    /* Manual Pairing PIN Card */
+    .pin-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--card-white);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px 16px;
+      margin-top: 14px;
+      box-shadow: 0 4px 14px rgba(34, 28, 18, 0.04);
+    }
+
+    .pin-kicker {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--ink-3);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .pin {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      color: var(--blue);
+      line-height: 1.25;
+      margin-top: 2px;
+    }
+
+    .ttl {
+      font-size: 11.5px;
+      color: var(--ink-3);
+      margin-top: 1px;
+    }
+
+    /* Right Column Editorial Elements */
+    .right-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .kicker {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--blue);
+      margin: 0 0 8px;
+    }
+
+    .kicker-muted {
+      color: var(--ink-3);
+      margin: 4px 0 8px;
+    }
+
+    /* 3-Step Editorial Card (exact match to landing page .plat-steps) */
+    .plat-steps {
+      list-style: none;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      background: var(--card-white);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 4px 14px rgba(34, 28, 18, 0.04);
+    }
+
+    .plat-steps li {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .step-circle {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: rgba(10, 132, 255, 0.11);
+      color: var(--blue);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .plat-steps h3 {
+      margin: 0 0 2px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      letter-spacing: -0.015em;
+    }
+
+    .plat-steps p {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--ink-2);
+      line-height: 1.48;
+    }
+
+    /* Mobile Data (4G/5G) Access Card */
+    .tunnel-card {
+      padding: 15px 16px;
+      border-radius: 18px;
+      background: var(--card-white);
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 14px rgba(34, 28, 18, 0.04);
+      transition: border-color 160ms ease, background-color 160ms ease;
+    }
+
+    .tunnel-card.active {
+      border-color: rgba(10, 132, 255, 0.30);
+      background: linear-gradient(180deg, #fffdf9 0%, rgba(10, 132, 255, 0.04) 100%);
+    }
+
+    .tunnel-card.running {
+      border-color: rgba(22, 163, 74, 0.32);
+      background: linear-gradient(180deg, #fffdf9 0%, rgba(22, 163, 74, 0.04) 100%);
+    }
+
+    .tunnel-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .tunnel-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      letter-spacing: -0.015em;
+    }
+
+    .tunnel-sub {
+      font-size: 12px;
+      color: var(--ink-2);
+      margin-top: 2px;
+      line-height: 1.42;
+    }
+
+    .tunnel-url {
+      display: none;
+      margin-top: 9px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--blue);
+      word-break: break-all;
+    }
+
+    /* FAQ-Style Troubleshooting Accordion (matches landing page details.faq) */
+    details.faq {
+      background: var(--card-white);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px 16px;
+      font-size: 12.5px;
+      color: var(--ink-2);
+      line-height: 1.55;
+    }
+
+    details.faq summary {
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    details.faq summary::-webkit-details-marker { display: none; }
+    details.faq summary::after { content: "+"; font-size: 18px; color: var(--ink-2); font-weight: 400; line-height: 1; }
+    details.faq[open] summary::after { content: "−"; }
+    details.faq .faq-body { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+
+    /* Paired Phones List */
+    .empty-devs {
+      font-size: 12.5px;
+      color: var(--ink-3);
+      padding: 11px 14px;
+      border-radius: 14px;
+      background: rgba(255, 253, 249, 0.55);
+      border: 1px dashed var(--border-strong);
+    }
+
     .device-item {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 10px 12px; border-radius: 12px; background: var(--elevated);
-      margin-bottom: 8px; font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: 14px;
+      background: var(--card-white);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: var(--ink);
     }
-    .device-meta { font-size: 11px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; margin-top: 2px; }
-    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
-    details.help {
-      margin-top: 12px; padding: 11px 13px; border-radius: 12px; background: #141416;
-      border: 1px solid var(--border); font-size: 12px; color: var(--muted); line-height: 1.55;
+
+    .device-item:last-child { margin-bottom: 0; }
+
+    .device-meta {
+      font-size: 11px;
+      color: var(--ink-3);
+      font-family: "JetBrains Mono", ui-monospace, Consolas, monospace;
+      margin-top: 2px;
     }
-    details.help summary { cursor: pointer; font-weight: 600; color: var(--text); }
+
+    /* Footer Controls Row */
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink);
+      cursor: pointer;
+    }
+
     .ios-toggle {
-      appearance: none; -webkit-appearance: none; width: 46px; height: 28px; border-radius: 999px;
-      background: rgba(120,120,128,0.36); position: relative; cursor: pointer;
-      transition: background-color 180ms ease; outline: none; flex-shrink: 0;
+      appearance: none;
+      -webkit-appearance: none;
+      width: 44px;
+      height: 26px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid rgba(20, 19, 17, 0.12);
+      position: relative;
+      cursor: pointer;
+      transition: background-color 180ms ease, border-color 180ms ease;
+      outline: none;
+      flex-shrink: 0;
     }
+
     .ios-toggle::after {
-      content: ""; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px;
-      border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.32);
-      transition: transform 200ms cubic-bezier(0.23,1,0.32,1);
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #fffdf9;
+      box-shadow: 0 2px 5px rgba(20, 18, 14, 0.20);
+      transition: transform 200ms var(--ease-out);
     }
-    .ios-toggle:checked { background: var(--green); }
-    .ios-toggle:checked::after { transform: translateX(18px); }
+
+    .ios-toggle:checked {
+      background: var(--green);
+      border-color: var(--green);
+    }
+
+    .ios-toggle:checked::after {
+      transform: translateX(18px);
+    }
+
+    .ios-toggle:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Quiet Mini Footer */
+    .hub-footer {
+      max-width: 980px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 8px 20px 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      font-size: 12.5px;
+      color: var(--ink-3);
+    }
+
+    .hub-footer-brand {
+      font-family: "Playfair Display", Georgia, serif;
+      font-style: italic;
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--ink);
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
+  <header class="topbar">
+    <div class="topbar-inner">
       <div class="brand">
-        <div class="logo">
-          <img src="/icon-192.png?v=3" alt="Click-It logo" />
-        </div>
-        <div>
-          <h1>Click-It</h1>
-          <div class="sub" id="hostSub">__INITIAL_HOST__</div>
+        <img class="brand-logo" src="/icon-192.png?v=3" alt="Click-It" />
+        <div class="brand-copy">
+          <span class="brand-name">Click-It</span>
+          <span class="host-pill" id="hostSub">__INITIAL_HOST__</span>
         </div>
       </div>
-      <div class="pill">
+      <div class="status-pill">
         <span class="dot" id="statusDot"></span>
         <span id="statusText">Ready to connect</span>
       </div>
-    </header>
+    </div>
+  </header>
 
+  <main class="main">
     <div class="connected-banner" id="connectedBanner">
       <span><strong>Phone Connected!</strong> You can now control this laptop from your phone and minimize this window.</span>
     </div>
 
     <div class="grid">
-      <section class="card">
+      <!-- Left: QR & Pairing Stage -->
+      <section class="hub-card">
         <div class="step-bar" id="stepBar">
-          <button class="step-btn" id="btnStepApk" onclick="setQrMode('apk')">1. Get Phone App</button>
-          <button class="step-btn active" id="btnStepPair" onclick="setQrMode('pair')">2. Connect Phone</button>
+          <button type="button" class="step-btn" id="btnStepApk" onclick="setQrMode('apk')">1. Get Phone App</button>
+          <button type="button" class="step-btn active" id="btnStepPair" onclick="setQrMode('pair')">2. Connect Phone</button>
         </div>
 
         <div class="tabs" id="netTabs" style="display:none">
-          <button class="tab active" data-net="lan" onclick="switchNet('lan')">Same Wi-Fi</button>
-          <button class="tab" data-net="tunnel" id="tunnelTab" onclick="switchNet('tunnel')" style="display:none">Mobile Data (4G/5G)</button>
-          <button class="tab" data-net="tailscale" id="tsTab" onclick="switchNet('tailscale')" style="display:none"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-2px;margin-right:4px;" aria-hidden="true"><circle cx="5" cy="5" r="2.2" opacity="0.35"/><circle cx="12" cy="5" r="2.2" opacity="0.35"/><circle cx="19" cy="5" r="2.2" opacity="0.35"/><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/><circle cx="5" cy="19" r="2.2" opacity="0.35"/><circle cx="12" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2" opacity="0.35"/></svg>Tailscale</button>
-          <button class="tab" data-net="wireguard" id="wgTab" onclick="switchNet('wireguard')" style="display:none">WireGuard</button>
+          <button type="button" class="tab active" data-net="lan" onclick="switchNet('lan')">Same Wi-Fi</button>
+          <button type="button" class="tab" data-net="tunnel" id="tunnelTab" onclick="switchNet('tunnel')" style="display:none">Mobile Data (4G/5G)</button>
+          <button type="button" class="tab" data-net="tailscale" id="tsTab" onclick="switchNet('tailscale')" style="display:none"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-2px;margin-right:4px;" aria-hidden="true"><circle cx="5" cy="5" r="2.2" opacity="0.35"/><circle cx="12" cy="5" r="2.2" opacity="0.35"/><circle cx="19" cy="5" r="2.2" opacity="0.35"/><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/><circle cx="5" cy="19" r="2.2" opacity="0.35"/><circle cx="12" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2" opacity="0.35"/></svg>Tailscale</button>
+          <button type="button" class="tab" data-net="wireguard" id="wgTab" onclick="switchNet('wireguard')" style="display:none">WireGuard</button>
         </div>
 
         <div class="qr-title" id="qrHeading">Scan with the Click-It App</div>
         <p class="qr-desc" id="qrDesc">Open <strong>Click-It</strong> on your phone and tap <strong>Scan QR Code</strong>.</p>
 
         <div class="qr-box" id="qrBox">__INITIAL_QR_SVG__</div>
-        <div class="url-box" id="baseUrl">__INITIAL_BASE_URL__</div>
 
-        <button class="btn primary" id="nextStepBtn" onclick="setQrMode('pair')" style="display:none">
+        <div class="code-box">
+          <code id="baseUrl">__INITIAL_BASE_URL__</code>
+          <button type="button" class="copy-btn" id="copyUrlBtn" onclick="copyUrl()">Copy</button>
+        </div>
+
+        <button type="button" class="pill-dark" id="nextStepBtn" onclick="setQrMode('pair')" style="display:none">
           App Installed? Continue to Connect &rarr;
         </button>
 
         <div class="pin-row" id="pinRow">
           <div>
-            <div style="font-size:11px;color:rgba(235,235,245,0.58);text-transform:uppercase;letter-spacing:.06em;font-weight:600;">Manual Pairing PIN</div>
+            <div class="pin-kicker">Manual Pairing PIN</div>
             <div class="pin" id="pinVal">__INITIAL_PIN__</div>
             <div class="ttl" id="pinTtl">Refreshes in __INITIAL_TTL__s</div>
           </div>
-          <button class="btn" onclick="rotatePin()">New PIN</button>
+          <button type="button" class="pill-outline" onclick="rotatePin()">New PIN</button>
         </div>
       </section>
 
-      <section class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
-        <div>
-          <div class="section-h" style="margin-top:0;">Simple 3-Step Setup</div>
-
-          <div class="guide-step">
-            <div class="num">1</div>
-            <div>
-              <h3>Join the same Wi-Fi</h3>
-              <p>Make sure both your phone and this laptop are connected to the same Wi-Fi network.</p>
-            </div>
+      <!-- Right: Setup Guide, Mobile Data Access & Paired Phones -->
+      <section class="hub-card">
+        <div class="right-body">
+          <div>
+            <div class="kicker">Simple 3-Step Setup</div>
+            <ul class="plat-steps">
+              <li>
+                <span class="step-circle">1</span>
+                <div>
+                  <h3>Join the same Wi-Fi</h3>
+                  <p>Make sure both your phone and this laptop are connected to the same Wi-Fi network.</p>
+                </div>
+              </li>
+              <li>
+                <span class="step-circle">2</span>
+                <div>
+                  <h3>Install the phone app (first time only)</h3>
+                  <p>Click <strong>1. Get Phone App</strong> on the left and scan the QR code with your normal phone camera to download and install <strong>Click-It</strong>.</p>
+                </div>
+              </li>
+              <li>
+                <span class="step-circle">3</span>
+                <div>
+                  <h3>Scan to connect</h3>
+                  <p>Open <strong>Click-It</strong> on your phone, tap <strong>Scan QR Code</strong>, and point at the <strong>2. Connect Phone</strong> QR code.</p>
+                </div>
+              </li>
+            </ul>
           </div>
 
-          <div class="guide-step">
-            <div class="num">2</div>
-            <div>
-              <h3>Install the phone app (first time only)</h3>
-              <p>Click <strong>1. Get Phone App</strong> on the left and scan the QR code with your normal phone camera to download and install <strong>Click-It</strong>.</p>
-            </div>
-          </div>
-
-          <div class="guide-step">
-            <div class="num">3</div>
-            <div>
-              <h3>Scan to connect</h3>
-              <p>Open <strong>Click-It</strong> on your phone, tap <strong>Scan QR Code</strong>, and point at the <strong>2. Connect Phone</strong> QR code.</p>
-            </div>
-          </div>
-
-          <div style="margin-bottom:14px;padding:13px 14px;border-radius:14px;background:rgba(10,132,255,0.10);border:1px solid rgba(10,132,255,0.28);">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+          <div class="tunnel-card" id="tunnelCard">
+            <div class="tunnel-row">
               <div>
-                <div style="font-size:13.5px;font-weight:700;color:#fff;">Mobile Data (4G/5G) Access</div>
-                <div id="tunnelStatusText" style="font-size:12px;color:rgba(235,235,245,0.68);margin-top:2px;">Turn on if your phone is on mobile data instead of this Wi-Fi.</div>
+                <div class="tunnel-title">Mobile Data (4G/5G) Access</div>
+                <div id="tunnelStatusText" class="tunnel-sub">Turn on if your phone is on mobile data instead of this Wi-Fi.</div>
               </div>
               <input type="checkbox" class="ios-toggle" id="tunnelChk" onchange="toggleTunnel(this.checked)" />
             </div>
-            <div id="tunnelUrlText" style="display:none;margin-top:8px;font-size:11px;font-family:ui-monospace,Consolas,monospace;color:#64D2FF;word-break:break-all;"></div>
+            <div id="tunnelUrlText" class="tunnel-url mono"></div>
           </div>
 
-          <details class="help">
+          <details class="faq">
             <summary>Phone can't connect? Tap here for help</summary>
-            <div style="margin-top:8px;">
+            <div class="faq-body">
               1. Same Wi-Fi: confirm both devices are on the same router.<br/>
               2. <strong>Phone on mobile data (4G/5G)?</strong> Turn on <strong>Mobile Data (4G/5G) Access</strong> above and scan the updated QR code — it creates an encrypted HTTPS tunnel automatically.<br/>
               3. Or install free <strong>Tailscale</strong> on both laptop and phone — Click-It saves both routes and switches automatically.<br/>
@@ -478,20 +1057,29 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
             </div>
           </details>
 
-          <div class="section-h">Paired Phones (<span id="devCount">0</span>)</div>
-          <div id="devList"><div class="sub">No phones paired yet.</div></div>
+          <div>
+            <div class="kicker kicker-muted">Paired Phones (<span id="devCount">0</span>)</div>
+            <div id="devList"><div class="empty-devs">No phones paired yet.</div></div>
+          </div>
         </div>
 
-        <div class="row" style="border-top:1px solid rgba(255,255,255,0.09); padding-top:14px;">
-          <label style="display:flex;align-items:center;gap:10px;font-size:13px;cursor:pointer;">
+        <div class="controls-row">
+          <label class="toggle-label">
             <input type="checkbox" class="ios-toggle" id="startupChk" onchange="toggleStartup(this.checked)" />
             <span>Start automatically with Windows</span>
           </label>
-          <button class="btn danger" onclick="emergencyDisconnect()">Disconnect</button>
+          <button type="button" class="pill-danger" onclick="emergencyDisconnect()">Disconnect</button>
         </div>
       </section>
     </div>
-  </div>
+  </main>
+
+  <footer class="hub-footer">
+    <span class="hub-footer-brand">Click-It</span>
+    <span class="mono">v__INITIAL_VERSION__</span>
+    <span>&middot;</span>
+    <span>Local-first &middot; End-to-end token auth</span>
+  </footer>
 
   <script>
     let currentNet = 'lan';
@@ -519,6 +1107,18 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
       return String(s).replace(/[&<>"']/g, function (c) { return map[c]; });
     }
 
+    function copyUrl() {
+      var el = document.getElementById('baseUrl');
+      var btn = document.getElementById('copyUrlBtn');
+      if (!el || !btn || !navigator.clipboard) return;
+      var text = (el.textContent || '').trim();
+      if (!text) return;
+      navigator.clipboard.writeText(text).then(function () {
+        btn.textContent = 'Copied';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1600);
+      }).catch(function () {});
+    }
+
     async function refresh() {
       try {
         var res = await fetch('/api/v1/local/pairing-qr?network=' + encodeURIComponent(currentNet));
@@ -530,10 +1130,15 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
         document.getElementById('startupChk').checked = Boolean(d.startup_enabled);
 
         var tInfo = d.tunnel || { status: 'stopped', public_url: null, error: null };
+        var tCard = document.getElementById('tunnelCard');
         var tChk = document.getElementById('tunnelChk');
         var tTxt = document.getElementById('tunnelStatusText');
         var tUrl = document.getElementById('tunnelUrlText');
         var tActive = tInfo.status === 'downloading' || tInfo.status === 'starting' || tInfo.status === 'running';
+        if (tCard) {
+          tCard.classList.toggle('active', tActive && tInfo.status !== 'running');
+          tCard.classList.toggle('running', tInfo.status === 'running' && Boolean(d.public_url));
+        }
         if (tChk) {
           tChk.checked = tActive;
           tChk.disabled = (tInfo.provider === 'custom');
@@ -558,7 +1163,7 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
         }
         if (tUrl) {
           if (d.public_url) {
-            tUrl.style.display = '';
+            tUrl.style.display = 'block';
             tUrl.textContent = d.public_url;
           } else {
             tUrl.style.display = 'none';
@@ -618,14 +1223,14 @@ PAIRING_PAGE_HTML = r"""<!doctype html>
         document.getElementById('devCount').textContent = devs.length;
         var list = document.getElementById('devList');
         if (!devs.length) {
-          list.innerHTML = '<div class="sub">No phones paired yet.</div>';
+          list.innerHTML = '<div class="empty-devs">No phones paired yet.</div>';
         } else {
           list.innerHTML = devs.map(function (dev) {
             return (
               '<div class="device-item">' +
                 '<div><strong>' + escapeHtml(dev.device_name) + '</strong>' +
                 '<div class="device-meta">' + escapeHtml(dev.last_ip || 'Paired') + '</div></div>' +
-                '<button class="btn danger" data-revoke-id="' + escapeHtml(dev.token_id) + '">Remove</button>' +
+                '<button type="button" class="pill-danger" data-revoke-id="' + escapeHtml(dev.token_id) + '">Remove</button>' +
               '</div>'
             );
           }).join('');
@@ -700,5 +1305,6 @@ async def local_pairing_dashboard(request: Request) -> HTMLResponse:
         .replace("__INITIAL_PIN__", str(initial["pin"]))
         .replace("__INITIAL_TTL__", str(initial["expires_in_seconds"]))
         .replace("__INITIAL_PORT__", str(initial["port"]))
+        .replace("__INITIAL_VERSION__", str(initial["version"]))
     )
     return HTMLResponse(content=html)

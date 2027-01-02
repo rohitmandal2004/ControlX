@@ -75,7 +75,7 @@ app = BUNDLE(
     info_plist={
         "CFBundleName": "Click-It",
         "CFBundleDisplayName": "Click-It",
-        "CFBundleShortVersionString": "1.2.8",
+        "CFBundleShortVersionString": "1.2.9",
         "NSAccessibilityUsageDescription": "Click-It needs Accessibility permission so your smartphone can move the mouse and type on your Mac.",
         "NSScreenCaptureUsageDescription": "Click-It needs Screen Recording permission to stream your Mac display to your smartphone.",
         "NSLocalNetworkUsageDescription": "Click-It connects to your smartphone over local Wi-Fi.",

@@ -29,7 +29,7 @@ jobs:
           cache-dependency-path: apps/mobile/package-lock.json
 
       - name: Setup JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: "temurin"
           java-version: "21"
@@ -80,7 +80,8 @@ jobs:
 
   build-macos:
     needs: build-android
-    runs-on: macos-latest
+    runs-on: macos-14
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -214,21 +215,33 @@ jobs:
 
   publish-release:
     needs: [build-android, build-macos, build-windows]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.build-android.result == 'success' && needs.build-windows.result == 'success'
     runs-on: ubuntu-latest
     steps:
-      - name: Download all release artifacts
+      - name: Download Android APK artifact
         uses: actions/download-artifact@v4
         with:
+          name: Click-It-Android-APK
           path: dist-release
-          merge-multiple: true
 
-      - name: Verify all 4 platform assets exist
+      - name: Download Windows Release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: Click-It-Windows-Release
+          path: dist-release
+
+      - name: Download macOS App artifact (if built)
+        if: needs.build-macos.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: Click-It-macOS-App
+          path: dist-release
+
+      - name: Verify required release assets exist
         run: |
           ls -lh dist-release/
           test -f dist-release/Click-It-Setup.exe
           test -f dist-release/Click-It.apk
-          test -f dist-release/Click-It-macOS.zip
           ls dist-release/Click-It-Windows-x64-*.zip
 
       - name: Publish GitHub Release
@@ -238,8 +251,4 @@ jobs:
           make_latest: true
           overwrite_files: true
           generate_release_notes: true
-          files: |
-            dist-release/Click-It-Setup.exe
-            dist-release/Click-It.apk
-            dist-release/Click-It-macOS.zip
-            dist-release/Click-It-Windows-x64-*.zip
+          files: dist-release/*
